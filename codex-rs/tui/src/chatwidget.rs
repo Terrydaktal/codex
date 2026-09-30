@@ -414,6 +414,7 @@ mod streaming;
 use self::status_surfaces::CachedProjectRootName;
 mod thread_usage;
 pub(crate) use self::thread_usage::ThreadUsageOutcome;
+pub(crate) mod task_usage;
 mod tool_lifecycle;
 mod tool_requests;
 mod transcript;
@@ -621,6 +622,9 @@ pub(crate) struct ChatWidget {
     // Only StatusView owns a report. Finishing a read after dismissal can still update the cache.
     active_status: std::sync::Weak<StatusReport>,
     pending_status_quota: HashMap<uuid::Uuid, std::sync::Weak<StatusReport>>,
+    pending_task_usage_summaries:
+        HashMap<u64, Option<codex_protocol::protocol::TaskUsageSummaryEvent>>,
+    next_task_usage_refresh_request_id: u64,
     pending_rate_limit_reset_request_id: Option<u64>,
     pending_rate_limit_reset_idempotency_key: Option<String>,
     rate_limit_reset_picker_request_id: Option<u64>,
@@ -989,7 +993,7 @@ fn patch_approval_request_from_params(
     }
 }
 
-fn token_usage_info_from_app_server(token_usage: ThreadTokenUsage) -> TokenUsageInfo {
+pub(crate) fn token_usage_info_from_app_server(token_usage: ThreadTokenUsage) -> TokenUsageInfo {
     TokenUsageInfo {
         total_token_usage: token_usage.total.into(),
         last_token_usage: token_usage.last.into(),

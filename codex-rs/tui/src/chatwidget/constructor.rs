@@ -229,6 +229,8 @@ impl ChatWidget {
             inherited_quota_provider: None,
             active_status: std::sync::Weak::new(),
             pending_status_quota: HashMap::new(),
+            pending_task_usage_summaries: HashMap::new(),
+            next_task_usage_refresh_request_id: 0,
             pending_rate_limit_reset_request_id: None,
             pending_rate_limit_reset_idempotency_key: None,
             rate_limit_reset_picker_request_id: None,

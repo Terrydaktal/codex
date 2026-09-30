@@ -59,7 +59,8 @@ async fn hidden_cloud_reply_preserves_only_this_turns_committed_notification() {
     };
     let notification = |chat: &mut ChatWidget| {
         chat.on_task_complete(
-            /*last_agent_message*/ None, /*completion*/ None, /*from_replay*/ false,
+            /*last_agent_message*/ None, /*duration_ms*/ None, /*completion*/ None,
+            /*from_replay*/ false,
         );
         let Some(Notification::AgentTurnComplete { response }) = chat.pending_notification.take()
         else {

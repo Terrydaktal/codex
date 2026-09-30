@@ -127,6 +127,8 @@ use codex_app_server_protocol::ThreadPrepareApprovedPlanParams;
 use codex_app_server_protocol::ThreadPrepareApprovedPlanResponse;
 use codex_app_server_protocol::ThreadReadParams;
 use codex_app_server_protocol::ThreadReadResponse;
+use codex_app_server_protocol::ThreadRecordTaskUsageParams;
+use codex_app_server_protocol::ThreadRecordTaskUsageResponse;
 use codex_app_server_protocol::ThreadResumeParams;
 use codex_app_server_protocol::ThreadResumeResponse;
 use codex_app_server_protocol::ThreadSetNameParams;
@@ -170,6 +172,7 @@ use codex_protocol::openai_models::ReasoningEffortPreset;
 use codex_protocol::permissions::FileSystemSandboxPolicy;
 use codex_protocol::permissions::NetworkSandboxPolicy;
 use codex_protocol::protocol::SubAgentSource;
+use codex_protocol::protocol::TaskUsageSummaryEvent;
 use codex_utils_absolute_path::AbsolutePathBuf;
 use codex_utils_path_uri::LegacyAppPathString;
 use codex_utils_path_uri::LegacyAppPathStringError;
@@ -2163,6 +2166,24 @@ impl AppServerSession {
             .await
             .wrap_err("thread/prepareApprovedPlan failed in TUI")?;
         Ok(response.prompt)
+    }
+
+    pub(crate) async fn thread_record_task_usage(
+        &mut self,
+        thread_id: ThreadId,
+        summary: TaskUsageSummaryEvent,
+    ) -> Result<ThreadRecordTaskUsageResponse> {
+        let request_id = self.next_request_id();
+        self.request_handle
+            .request_typed(ClientRequest::ThreadRecordTaskUsage {
+                request_id,
+                params: ThreadRecordTaskUsageParams {
+                    thread_id: thread_id.to_string(),
+                    summary,
+                },
+            })
+            .await
+            .wrap_err("thread/recordTaskUsage failed in TUI")
     }
 
     #[allow(clippy::too_many_arguments)]

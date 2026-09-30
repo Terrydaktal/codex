@@ -1060,7 +1060,8 @@ async fn execute_inner(
                                     | ThreadItemPayload::ImageView { .. }
                                     | ThreadItemPayload::EnteredReviewMode { .. }
                                     | ThreadItemPayload::ExitedReviewMode { .. }
-                                    | ThreadItemPayload::ContextCompaction { .. } => None,
+                                    | ThreadItemPayload::ContextCompaction { .. }
+                                    | ThreadItemPayload::TaskUsageSummary { .. } => None,
                                 })
                                 });
                             polls.push(json!({
@@ -1600,6 +1601,9 @@ fn turn_summary(turn: &Turn, include_outputs: bool, output_chars: usize) -> Valu
             }),
             ThreadItemPayload::ContextCompaction { id } => json!({
                 "type": "contextCompaction", "id": id
+            }),
+            ThreadItemPayload::TaskUsageSummary { id, summary } => json!({
+                "type": "taskUsageSummary", "id": id, "summary": summary
             }),
         })
         .take(READ_ITEMS_PER_TURN as usize)

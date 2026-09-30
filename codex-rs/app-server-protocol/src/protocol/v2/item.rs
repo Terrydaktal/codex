@@ -55,6 +55,7 @@ use codex_protocol::protocol::GuardianUserAuthorization as CoreGuardianUserAutho
 use codex_protocol::protocol::PatchApplyStatus as CorePatchApplyStatus;
 use codex_protocol::protocol::ReviewDecision as CoreReviewDecision;
 use codex_protocol::protocol::SubAgentActivityKind as CoreSubAgentActivityKind;
+use codex_protocol::protocol::TaskUsageSummaryEvent;
 use codex_utils_absolute_path::AbsolutePathBuf;
 use codex_utils_path_uri::LegacyAppPathString;
 use serde::Deserialize;
@@ -520,6 +521,12 @@ pub enum ThreadItemPayload {
     ContextCompaction {
         id: String,
     },
+    #[serde(rename_all = "camelCase")]
+    #[ts(rename_all = "camelCase")]
+    TaskUsageSummary {
+        id: String,
+        summary: TaskUsageSummaryEvent,
+    },
 }
 
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, JsonSchema, TS)]
@@ -559,7 +566,8 @@ impl ThreadItemPayload {
             | Self::ImageView { id, .. }
             | Self::EnteredReviewMode { id, .. }
             | Self::ExitedReviewMode { id, .. }
-            | Self::ContextCompaction { id, .. } => id,
+            | Self::ContextCompaction { id, .. }
+            | Self::TaskUsageSummary { id, .. } => id,
             Self::WebSearch(item) => &item.id,
             Self::Sleep(item) => &item.id,
             Self::ImageGeneration(item) => &item.id,

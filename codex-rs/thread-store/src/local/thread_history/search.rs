@@ -335,7 +335,8 @@ fn searchable_text(item: &ThreadItemPayload) -> Option<Cow<'_, str>> {
         | ThreadItemPayload::ImageGeneration(_)
         | ThreadItemPayload::EnteredReviewMode { .. }
         | ThreadItemPayload::ExitedReviewMode { .. }
-        | ThreadItemPayload::ContextCompaction { .. } => None,
+        | ThreadItemPayload::ContextCompaction { .. }
+        | ThreadItemPayload::TaskUsageSummary { .. } => None,
     }
 }
 

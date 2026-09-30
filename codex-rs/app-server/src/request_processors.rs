@@ -258,6 +258,8 @@ use codex_app_server_protocol::ThreadRealtimeStartResponse;
 use codex_app_server_protocol::ThreadRealtimeStartTransport;
 use codex_app_server_protocol::ThreadRealtimeStopParams;
 use codex_app_server_protocol::ThreadRealtimeStopResponse;
+use codex_app_server_protocol::ThreadRecordTaskUsageParams;
+use codex_app_server_protocol::ThreadRecordTaskUsageResponse;
 use codex_app_server_protocol::ThreadResumeInitialTurnsPageParams;
 use codex_app_server_protocol::ThreadResumeParams;
 use codex_app_server_protocol::ThreadResumeResponse;
@@ -434,7 +436,6 @@ use codex_protocol::config_types::TrustLevel;
 use codex_protocol::config_types::WindowsSandboxLevel;
 use codex_protocol::error::CodexErr;
 use codex_protocol::error::Result as CodexResult;
-#[cfg(test)]
 use codex_protocol::items::TurnItem;
 use codex_protocol::models::ResponseItem;
 use codex_protocol::openai_models::ReasoningEffort;
@@ -448,7 +449,6 @@ use codex_protocol::protocol::ConversationStartTransport;
 use codex_protocol::protocol::ConversationTextParams;
 use codex_protocol::protocol::EnvironmentConfigState;
 use codex_protocol::protocol::EventMsg;
-#[cfg(test)]
 use codex_protocol::protocol::HasLegacyEvent;
 use codex_protocol::protocol::McpAuthStatus as CoreMcpAuthStatus;
 use codex_protocol::protocol::Op;
@@ -754,18 +754,27 @@ pub(crate) fn build_legacy_api_turns_from_rollout_items(items: &[RolloutItem]) -
     let has_materialized_user_messages = items.iter().any(|item| {
         matches!(
             item,
-            RolloutItem::EventMsg(EventMsg::ItemCompleted(event))
+            RolloutItem::EventMsg { event: EventMsg::ItemCompleted(event), .. }
                 if matches!(event.item, TurnItem::UserMessage(_))
         )
     });
-    let has_legacy_user_messages = items
-        .iter()
-        .any(|item| matches!(item, RolloutItem::EventMsg(EventMsg::UserMessage(_))));
+    let has_legacy_user_messages = items.iter().any(|item| {
+        matches!(
+            item,
+            RolloutItem::EventMsg {
+                event: EventMsg::UserMessage(_),
+                ..
+            }
+        )
+    });
     let replay_materialized_history = has_materialized_user_messages && !has_legacy_user_messages;
 
     for item in items {
         if replay_materialized_history
-            && let RolloutItem::EventMsg(EventMsg::ItemCompleted(event)) = item
+            && let RolloutItem::EventMsg {
+                event: EventMsg::ItemCompleted(event),
+                ..
+            } = item
         {
             let legacy_events = event.as_legacy_events(/*show_raw_agent_reasoning*/ false);
             if legacy_events.is_empty() {

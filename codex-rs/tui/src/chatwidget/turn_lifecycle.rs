@@ -6,6 +6,8 @@ use std::time::Instant;
 
 use codex_utils_sleep_inhibitor::SleepInhibitor;
 
+use super::task_usage::TaskUsageBaseline;
+
 /// State of the interrupt-and-send hint in the last terminal frame.
 #[derive(Debug, PartialEq, Eq)]
 pub(super) enum SteerHint {
@@ -32,6 +34,7 @@ pub(super) struct TurnLifecycleState {
     pub(super) rendered_completion_turn_ids: HashMap<String, bool>,
     pub(super) generated_images: crate::history_cell::PendingGeneratedImages,
     pub(super) goal_status_active_turn_started_at: Option<Instant>,
+    pub(super) task_usage_baseline: Option<TaskUsageBaseline>,
 }
 
 impl TurnLifecycleState {
@@ -49,6 +52,7 @@ impl TurnLifecycleState {
             rendered_completion_turn_ids: HashMap::new(),
             generated_images: Default::default(),
             goal_status_active_turn_started_at: None,
+            task_usage_baseline: None,
         }
     }
 
@@ -89,6 +93,7 @@ impl TurnLifecycleState {
         self.budget_limited_turn_ids.clear();
         self.rendered_completion_turn_ids.clear();
         self.generated_images = Default::default();
+        self.task_usage_baseline = None;
     }
 
     pub(super) fn set_prevent_idle_sleep(&mut self, enabled: bool) {

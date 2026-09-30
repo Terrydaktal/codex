@@ -108,6 +108,13 @@ pub(super) fn cells(item: ThreadItemPayload, cwd: &Path) -> TranscriptCells {
                 /*hint*/ None,
             )));
         }
+        ThreadItemPayload::TaskUsageSummary { summary, .. } => {
+            cells.push(Arc::new(
+                crate::chatwidget::task_usage::task_usage_summary_history_cell_from_summary(
+                    &summary,
+                ),
+            ));
+        }
         // These items do not have richer history-cell presentations yet.
         ThreadItemPayload::HookPrompt { fragments, .. } => {
             if !fragments.is_empty() {

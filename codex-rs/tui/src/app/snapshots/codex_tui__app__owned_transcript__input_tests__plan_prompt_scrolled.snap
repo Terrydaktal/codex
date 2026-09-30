@@ -2,13 +2,6 @@
 source: tui/src/app/owned_transcript_input_tests.rs
 expression: scrolled
 ---
-  • Plan step 29
-  • Plan step 30
-  • Plan step 31
-  • Plan step 32
-  • Plan step 33
-  • Plan step 34
-  • Plan step 35
   • Plan step 36
   • Plan step 37
   • Plan step 38
@@ -16,6 +9,13 @@ expression: scrolled
   • Plan step 40
 
 
+────────────────────────────────────────────────────────────────────────────────
+• weekly limit remaining:   100%
+• tokens: total:            0 (0%)
+          cached-input:     0 (0%)
+          non-cached-input: 0 (0%)
+          normal-output:    0 (0%)
+          reasoning-output: 0 (0%)
 
 
   Implement this plan?

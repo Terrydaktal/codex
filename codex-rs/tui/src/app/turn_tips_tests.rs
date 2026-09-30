@@ -278,7 +278,10 @@ async fn turn_tip_placements_and_completion_barrier() -> Result<()> {
         );
         let shown = screen.contains("└ Tip:");
         if shown && !working {
-            assert!(screen.contains("• Done."), "{screen}");
+            assert!(
+                screen.contains("• Done.") || screen.contains("• time wall"),
+                "{screen}"
+            );
         }
         assert_eq!(app.threads.turn_tips.current.as_ref().unwrap().shown, shown);
         assert_eq!(
@@ -305,7 +308,10 @@ async fn turn_tip_placements_and_completion_barrier() -> Result<()> {
                 usize::from(!working)
             );
         }
-        if !working && shown {
+        if !working
+            && shown
+            && let Some(response_row) = screen.lines().position(|line| line.contains("• Done."))
+        {
             if rows == 1 && size == tui.terminal.size()? {
                 app.local_settings.tui.copy_on_select = CopyOnSelect::Always;
                 let (row, line) = screen
@@ -351,10 +357,7 @@ async fn turn_tip_placements_and_completion_barrier() -> Result<()> {
                     .flat_map(|cell| cell.raw_lines())
                     .any(|line| line.to_string().contains("Try /help"))
             );
-            let response_row = screen
-                .lines()
-                .position(|line| line.contains("• Done."))
-                .unwrap() as u16;
+            let response_row = response_row as u16;
             for (kind, column, row) in [
                 (
                     crossterm::event::MouseEventKind::Down(crossterm::event::MouseButton::Left),

@@ -475,6 +475,13 @@ impl ChatWidget {
 
     fn on_interrupted_turn_with_id(&mut self, reason: TurnAbortReason, turn_id: Option<&str>) {
         self.requeue_image_submission();
+        self.collect_runtime_metrics_delta();
+        let task_usage_summary = if self.has_chatgpt_account {
+            self.defer_task_usage_summary(/*duration_ms*/ None, self.turn_runtime_metrics);
+            None
+        } else {
+            self.take_task_usage_summary(/*duration_ms*/ None, self.turn_runtime_metrics)
+        };
         // Finalize, log a gentle prompt, and clear running state.
         self.finalize_turn();
         // Cancellation means idle in the program-status protocol, not a failed task.
@@ -600,6 +607,9 @@ impl ChatWidget {
             self.restore_composer_state(combined);
         }
         self.refresh_pending_input_preview();
+        if let Some(task_usage_summary) = task_usage_summary {
+            self.append_task_usage_summary(task_usage_summary);
+        }
         self.request_redraw();
     }
 

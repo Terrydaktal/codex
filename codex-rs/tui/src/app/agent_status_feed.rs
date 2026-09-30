@@ -207,6 +207,7 @@ fn activity_summary(item: &ThreadItemPayload) -> Option<String> {
         ThreadItemPayload::UserMessage { .. }
         | ThreadItemPayload::HookPrompt { .. }
         | ThreadItemPayload::FunctionCallOutput { .. }
+        | ThreadItemPayload::TaskUsageSummary { .. }
         | ThreadItemPayload::Sleep(_) => {
             return None;
         }
