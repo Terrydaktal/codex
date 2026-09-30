@@ -8,12 +8,17 @@ mod daemon_snapshot;
 mod realtime_history;
 
 mod resume_permit;
+
+#[path = "resume_history_cache.rs"]
+mod resume_history_cache;
 mod workspace_switching;
 use resume_permit::ResumePermit;
 
 #[path = "thread_resume_account.rs"]
 mod thread_resume_account;
 
+use self::resume_history_cache::PreparedResumeHistory;
+use self::resume_history_cache::RolloutFingerprint;
 use super::persisted_resume_settings::PersistedResumeSettings;
 use super::persisted_resume_settings::latest_persisted_model_settings;
 use super::thread_enrichment::enrich_loaded_threads;
@@ -159,6 +164,7 @@ struct PreparedResumeConfig {
     state: ResumeConfigState,
     config: Config,
     model_context: Option<ResumedHistory>,
+    history: Option<PreparedResumeHistory>,
 }
 
 struct ThreadRevertRuntimeSnapshot {
@@ -2578,7 +2584,7 @@ impl ThreadRequestProcessor {
                 /*include_history*/ false,
             )
             .await?;
-        let (thread_history, resume_source_thread) = self
+        let (thread_history, resume_source_thread, _) = self
             .load_resume_initial_history_from_stored_thread(
                 stored_thread,
                 /*prepared_model_context*/ None,
@@ -4228,9 +4234,14 @@ impl ThreadRequestProcessor {
             .prepared_config
             .as_mut()
             .and_then(|prepared| prepared.model_context.take());
-        let (thread_history, resume_source_thread) = if let Some(history) = history {
+        let cached_history = retry
+            .prepared_config
+            .as_mut()
+            .and_then(|prepared| prepared.history.take());
+        let (thread_history, resume_source_thread, history_fingerprint) = if let Some(history) = history {
             (
                 self.resume_thread_from_history(history.as_slice()).await?,
+                None,
                 None,
             )
         } else {
@@ -4256,18 +4267,32 @@ impl ThreadRequestProcessor {
                 &self.auth_manager,
                 &stored_thread,
             )?;
-            let (thread_history, stored_thread) = self
-                .load_resume_initial_history_from_stored_thread(
-                    stored_thread,
-                    prepared_model_context,
-                )
-                .await?;
+            let cached_history = if let Some(cached) = cached_history
+                && stored_thread.thread_id == cached.source.thread_id
+                && stored_thread.rollout_path == cached.source.rollout_path
+                && stored_thread.history_mode == cached.source.history_mode
+                && let Some(rollout_path) = stored_thread.rollout_path.as_ref()
+                && RolloutFingerprint::read(rollout_path).await == Some(cached.fingerprint)
+            {
+                Some((cached.history, cached.fingerprint))
+            } else {
+                None
+            };
+            let (thread_history, stored_thread, fingerprint) = match cached_history {
+                Some((history, fingerprint)) => (history, stored_thread, Some(fingerprint)),
+                None => self
+                    .load_resume_initial_history_from_stored_thread(
+                        stored_thread,
+                        prepared_model_context,
+                    )
+                    .await?,
+            };
             permit.check_id(stored_thread.thread_id)?;
             if permit.is_shared() && !resume_permit::source_can_share(&stored_thread) {
                 retry.upgrade(permit).await?;
                 return Ok(ControlFlow::Continue(()));
             }
-            (thread_history, Some(stored_thread))
+            (thread_history, Some(stored_thread), fingerprint)
         };
         if let InitialHistory::Resumed(resumed) = &thread_history {
             permit.check_id(resumed.conversation_id)?;
@@ -4543,16 +4568,25 @@ impl ThreadRequestProcessor {
                     )
                     .await
                     .map_err(|err| config_load_error(&err))?;
+                let model_context =
+                    if paginated_resume && let InitialHistory::Resumed(history) = &thread_history {
+                        Some(history.clone())
+                    } else {
+                        None
+                    };
+                let history = match (resume_source_thread, history_fingerprint) {
+                    (Some(source), Some(fingerprint)) => Some(PreparedResumeHistory {
+                        history: thread_history,
+                        source,
+                        fingerprint,
+                    }),
+                    _ => None,
+                };
                 retry.prepared_config = Some(PreparedResumeConfig {
                     state: config_state,
                     config,
-                    model_context: if paginated_resume
-                        && let InitialHistory::Resumed(history) = thread_history
-                    {
-                        Some(history)
-                    } else {
-                        None
-                    },
+                    model_context,
+                    history,
                 });
                 // Recheck the thread and history after a possible archive, delete, or aliased resume.
                 return Ok(ControlFlow::Continue(()));
@@ -5220,7 +5254,7 @@ impl ThreadRequestProcessor {
         &self,
         stored_thread: StoredThread,
         prepared_model_context: Option<ResumedHistory>,
-    ) -> Result<(InitialHistory, StoredThread), JSONRPCErrorError> {
+    ) -> Result<(InitialHistory, StoredThread, Option<RolloutFingerprint>), JSONRPCErrorError> {
         if matches!(stored_thread.history_mode, ThreadHistoryMode::Paginated) {
             if let Some(context) = prepared_model_context
                 && context.conversation_id == stored_thread.thread_id
@@ -5238,7 +5272,7 @@ impl ThreadRequestProcessor {
                     .await
                     .unwrap_or(false)
             {
-                return Ok((InitialHistory::Resumed(context), stored_thread));
+                return Ok((InitialHistory::Resumed(context), stored_thread, None));
             }
             let model_context = self
                 .thread_store
@@ -5254,12 +5288,16 @@ impl ThreadRequestProcessor {
                 history: Arc::new(model_context.items),
                 rollout_path: stored_thread.rollout_path.clone(),
             });
-            return Ok((history, stored_thread));
+            return Ok((history, stored_thread, None));
         }
 
         drop(prepared_model_context);
         let thread_id = stored_thread.thread_id.to_string();
         let rollout_path = stored_thread.rollout_path.clone();
+        let before_load = match rollout_path.as_ref() {
+            Some(path) => RolloutFingerprint::read(path).await,
+            None => None,
+        };
         let mut stored_thread = self
             .read_stored_thread_for_resume(
                 &thread_id,
@@ -5270,7 +5308,17 @@ impl ThreadRequestProcessor {
         let history = self
             .stored_thread_to_initial_history(&mut stored_thread)
             .await?;
-        Ok((history, stored_thread))
+        let fingerprint = if stored_thread.rollout_path == rollout_path {
+            match rollout_path.as_ref() {
+                Some(path) => RolloutFingerprint::read(path)
+                    .await
+                    .filter(|after_load| Some(*after_load) == before_load),
+                None => None,
+            }
+        } else {
+            None
+        };
+        Ok((history, stored_thread, fingerprint))
     }
 
     async fn read_stored_thread_for_resume(
