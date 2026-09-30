@@ -96,7 +96,7 @@ impl RateLimitWindowDisplay {
 
         Self {
             captured_at,
-            used_percent: f64::from(window.used_percent),
+            used_percent: window.used_percent,
             resets_at_unix: window.resets_at,
             resets_at,
             window_minutes: window.window_duration_mins,

@@ -14,7 +14,7 @@ pub(super) struct PendingCreditsNudge {
 }
 
 pub(super) const NUDGE_MODEL_SLUG: &str = crate::model_catalog::LUNA_MODEL;
-pub(super) const RATE_LIMIT_SWITCH_PROMPT_THRESHOLD: i32 = 90;
+pub(super) const RATE_LIMIT_SWITCH_PROMPT_THRESHOLD: f64 = 90.0;
 pub(super) const RATE_LIMIT_SWITCH_PROMPT_VIEW_ID: &str = "rate-limit-switch-prompt";
 
 const RATE_LIMIT_WARNING_THRESHOLDS: [f64; 4] = [50.0, 75.0, 90.0, 95.0];
@@ -363,7 +363,7 @@ impl ChatWidget {
                 .iter()
                 .chain(&snapshot.secondary)
                 .map(|window| window.used_percent)
-                .max();
+                .max_by(f64::total_cmp);
             let replenished = matches!(source, RateLimitSnapshotSource::AccountUsage)
                 && !self.usage_notice_state.applying_stale_read
                 && used_percent.is_some_and(|used| used < RATE_LIMIT_SWITCH_PROMPT_THRESHOLD);
@@ -395,15 +395,12 @@ impl ChatWidget {
                     snapshot
                         .secondary
                         .as_ref()
-                        .map(|window| f64::from(window.used_percent)),
+                        .map(|window| window.used_percent),
                     snapshot
                         .secondary
                         .as_ref()
                         .and_then(|window| window.window_duration_mins),
-                    snapshot
-                        .primary
-                        .as_ref()
-                        .map(|window| f64::from(window.used_percent)),
+                    snapshot.primary.as_ref().map(|window| window.used_percent),
                     snapshot
                         .primary
                         .as_ref()

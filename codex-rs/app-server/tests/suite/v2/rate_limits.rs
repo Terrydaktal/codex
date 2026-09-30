@@ -282,12 +282,12 @@ async fn get_account_rate_limits_returns_snapshot(
             limit_name: None,
             normal_model_slug: None,
             primary: Some(RateLimitWindow {
-                used_percent: 42,
+                used_percent: 42.0,
                 window_duration_mins: Some(60),
                 resets_at: Some(primary_reset_timestamp),
             }),
             secondary: Some(RateLimitWindow {
-                used_percent: 5,
+                used_percent: 5.0,
                 window_duration_mins: Some(1440),
                 resets_at: Some(secondary_reset_timestamp),
             }),
@@ -312,12 +312,12 @@ async fn get_account_rate_limits_returns_snapshot(
                         limit_name: None,
                         normal_model_slug: None,
                         primary: Some(RateLimitWindow {
-                            used_percent: 42,
+                            used_percent: 42.0,
                             window_duration_mins: Some(60),
                             resets_at: Some(primary_reset_timestamp),
                         }),
                         secondary: Some(RateLimitWindow {
-                            used_percent: 5,
+                            used_percent: 5.0,
                             window_duration_mins: Some(1440),
                             resets_at: Some(secondary_reset_timestamp),
                         }),
@@ -343,7 +343,7 @@ async fn get_account_rate_limits_returns_snapshot(
                         limit_name: Some("codex_other".to_string()),
                         normal_model_slug: None,
                         primary: Some(RateLimitWindow {
-                            used_percent: 88,
+                            used_percent: 88.0,
                             window_duration_mins: Some(30),
                             resets_at: Some(1735693200),
                         }),
@@ -831,7 +831,7 @@ async fn account_requests_share_runtime_and_rotate_on_restart(mode: &str) -> Res
                         .primary
                         .context("primary rate limit")?
                         .used_percent,
-                    42
+                    42.0
                 );
             }
             let id = app
