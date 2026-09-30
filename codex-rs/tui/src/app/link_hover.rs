@@ -78,15 +78,6 @@ impl App {
             .is_some_and(|panes| panes.passive.contains(point));
         let ordinary_input = self.chat_widget.no_modal_or_popup_active();
         if !passive {
-            // Inline approvals allow disclosure in the transcript above the prompt.
-            if mouse.modifiers.is_empty()
-                && (ordinary_input
-                    || (self.chat_widget.has_active_modal()
-                        && self.chat_widget.centered_dialog().is_none()))
-                && let Some(area) = self.transcript_view.disclosure_hover_area(point)
-            {
-                return Some(area);
-            }
             if let Some(area) = self.chat_widget.warning_notice_at(point) {
                 return Some(area);
             }

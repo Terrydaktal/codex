@@ -625,14 +625,6 @@ impl TranscriptView {
         cells: &[Arc<dyn HistoryCell>],
         mode: MouseMode<'_>,
     ) -> Option<ViewAction> {
-        let was_following = self.is_following();
-        if event.modifiers.is_empty() && self.toggle_disclosure_at(cells, event.column, event.row) {
-            // Keep the patch anchored for inspection, then follow again when the prompt closes.
-            if was_following && let MouseMode::Selection(Some((thread_id, id))) = mode {
-                self.disclosure.resume_after_approval = Some((thread_id, id.to_owned()));
-            }
-            return Some(ViewAction::Changed);
-        }
         self.disclosure.focused = None;
         let visible = self
             .visible

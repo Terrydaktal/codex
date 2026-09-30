@@ -180,10 +180,7 @@ impl TranscriptView {
         }
     }
 
-    pub(crate) fn disclosure_hover_area(&self, point: ratatui::layout::Position) -> Option<Rect> {
-        self.disclosure_at(point).map(|(_, area)| area)
-    }
-
+    #[cfg(test)]
     fn disclosure_at(&self, point: ratatui::layout::Position) -> Option<(&VisibleRow, Rect)> {
         if self.is_select_mode()
             || self.detailed
@@ -206,6 +203,7 @@ impl TranscriptView {
         area.contains(point).then_some((visible, area))
     }
 
+    #[cfg(test)]
     pub(super) fn toggle_disclosure_at(
         &mut self,
         cells: &[Arc<dyn HistoryCell>],
