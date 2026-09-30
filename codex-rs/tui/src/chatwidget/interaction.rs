@@ -721,6 +721,18 @@ impl ChatWidget {
         if !self.startup_submission_has_protected_input() {
             self.cancel_startup_submission();
         }
+        // Some terminals turn the paste shortcut into bracketed text instead of
+        // forwarding a key event. Prefer the clipboard image in the composer.
+        if self.bottom_pane.no_modal_or_popup_active() {
+            match self.paste_image(ClipboardPasteContext::Composer, /*text_fallback*/ None) {
+                Ok(()) => return,
+                Err(error) if !error.allows_text_fallback() => {
+                    self.add_error_message(format!("Failed to paste image: {error}"));
+                    return;
+                }
+                Err(_) => {}
+            }
+        }
         self.bottom_pane.handle_paste(text);
         self.refresh_startup_recovery();
     }
