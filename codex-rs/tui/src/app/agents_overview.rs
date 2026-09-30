@@ -1207,6 +1207,17 @@ impl App {
                         );
                         return Ok(AppRunControl::Continue);
                     }
+                    Err(error)
+                        if error
+                            .to_string()
+                            .contains("failed to load conversation history") =>
+                    {
+                        tracing::warn!(%error, "failed to load conversation history while attaching to task");
+                        self.add_agents_overview_error(
+                            "Couldn't load this conversation. Please try again.".to_string(),
+                        );
+                        return Ok(AppRunControl::Continue);
+                    }
                     Err(error) => {
                         self.add_agents_overview_error(format!(
                             "Failed to attach to task: {error}"

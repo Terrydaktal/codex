@@ -32,7 +32,8 @@ use codex_utils_path_uri::LegacyAppPathString;
 use color_eyre::eyre::Result;
 
 // Bound recovery to recent messages when item paging is unavailable.
-const READ_ONLY_HISTORY_TURN_LIMIT: u32 = 100;
+const SUMMARY_HISTORY_TURN_LIMIT: u32 = 100;
+const SUMMARY_HISTORY_NOTICE: &str = "Showing up to 100 recent prompts and final replies. Intermediate messages and tool activity are unavailable.";
 
 pub(crate) struct NavigationResume {
     pub(crate) thread: AppServerStartedThread,
@@ -60,9 +61,8 @@ impl AppServerSession {
         } else {
             self.thread_read(thread_id, /*include_turns*/ false).await?
         };
-        let mut history_notice = None;
-        if let Err(error) = self
-            .hydrate_initial_thread_history(
+        let history_notice = self
+            .hydrate_initial_thread_history_with_summary_fallback(
                 &mut thread,
                 /*turn_cursor*/ None,
                 /*item_cursor*/ None,
@@ -70,36 +70,7 @@ impl AppServerSession {
                 Some(local_settings),
                 HistoryHydrationScope::Initial,
             )
-            .await
-        {
-            if thread.history_mode == ThreadHistoryMode::Legacy
-                || self.thread_params_mode() == ThreadParamsMode::Cloud
-            {
-                return Err(error);
-            }
-            // Summary pages retain user messages and final replies without scanning
-            // every tool item when the item-paging endpoint is unavailable.
-            tracing::warn!("Failed to page read-only thread history; trying summary pages");
-            let request_id = self.next_request_id();
-            let page: TurnsPage = self
-                .request_handle
-                .request_typed(ClientRequest::ThreadTurnsList {
-                    request_id,
-                    params: ThreadTurnsListParams {
-                        thread_id: thread_id.to_string(),
-                        cursor: None,
-                        limit: Some(READ_ONLY_HISTORY_TURN_LIMIT),
-                        sort_direction: Some(SortDirection::Desc),
-                        items_view: Some(TurnItemsView::Summary),
-                    },
-                })
-                .await?;
-            thread.turns = page.data.into_iter().rev().collect();
-            self.history_pagination.remove(&thread_id);
-            history_notice = Some(
-                "Showing up to 100 recent prompts and final replies. Intermediate messages and tool activity are unavailable.",
-            );
-        }
+            .await?;
         let mut session = thread_session_state_from_thread_response(
             &thread.id,
             thread.environments.as_deref(),
@@ -134,6 +105,7 @@ impl AppServerSession {
                 turns: thread.turns,
                 blocks_direct_input: false,
                 task_tools_available: false,
+                history_notice: None,
             },
             history_notice,
         ))
@@ -477,17 +449,22 @@ impl AppServerSession {
         scope: HistoryHydrationScope<'_>,
     ) -> Result<AppServerStartedThread> {
         Self::validate_thread_response(&response.thread, thread_id)?;
-        self.hydrate_initial_thread_history(
+        let history_notice = self
+            .hydrate_initial_thread_history_with_summary_fallback(
+                &mut response.thread,
+                response.turns_backwards_cursor.clone(),
+                response.items_backwards_cursor.clone(),
+                Some(config),
+                Some(local_settings),
+                scope,
+            )
+            .await?;
+        self.restore_saved_chat_title(
+            config.session_home().as_path(),
+            thread_id,
             &mut response.thread,
-            response.turns_backwards_cursor.clone(),
-            response.items_backwards_cursor.clone(),
-            Some(config),
-            Some(local_settings),
-            scope,
         )
-        .await?;
-        self.restore_saved_chat_title(config.codex_home.as_path(), thread_id, &mut response.thread)
-            .await;
+        .await;
         let fork_parent_title = self
             .fork_parent_title_from_app_server(response.thread.forked_from_id.as_deref())
             .await;
@@ -495,11 +472,62 @@ impl AppServerSession {
             started_thread_from_resume_response(response, local_settings, self.path_convention())
                 .await?;
         started.session.fork_parent_title = fork_parent_title;
+        started.history_notice = history_notice;
         if self.task_tools_available(thread_id) {
             self.remember_task_tool_thread(thread_id);
             started.task_tools_available = true;
         }
         Ok(started)
+    }
+
+    async fn hydrate_initial_thread_history_with_summary_fallback(
+        &mut self,
+        thread: &mut codex_app_server_protocol::Thread,
+        turn_cursor: Option<String>,
+        item_cursor: Option<String>,
+        config: Option<&Config>,
+        local_settings: Option<&crate::local_settings::LocalSettings>,
+        scope: HistoryHydrationScope<'_>,
+    ) -> Result<Option<&'static str>> {
+        let thread_id = ThreadId::from_string(&thread.id)?;
+        if let Err(error) = self
+            .hydrate_initial_thread_history(
+                thread,
+                turn_cursor,
+                item_cursor,
+                config,
+                local_settings,
+                scope,
+            )
+            .await
+        {
+            if thread.history_mode == ThreadHistoryMode::Legacy
+                || self.thread_params_mode() == ThreadParamsMode::Cloud
+            {
+                return Err(error);
+            }
+            // Summary pages retain user messages and final replies without scanning
+            // every tool item when the item-paging endpoint is unavailable.
+            tracing::warn!("Failed to page thread history; trying summary pages");
+            let request_id = self.next_request_id();
+            let page: TurnsPage = self
+                .request_handle
+                .request_typed(ClientRequest::ThreadTurnsList {
+                    request_id,
+                    params: ThreadTurnsListParams {
+                        thread_id: thread_id.to_string(),
+                        cursor: None,
+                        limit: Some(SUMMARY_HISTORY_TURN_LIMIT),
+                        sort_direction: Some(SortDirection::Desc),
+                        items_view: Some(TurnItemsView::Summary),
+                    },
+                })
+                .await?;
+            thread.turns = page.data.into_iter().rev().collect();
+            self.history_pagination.remove(&thread_id);
+            return Ok(Some(SUMMARY_HISTORY_NOTICE));
+        }
+        Ok(None)
     }
 }
 

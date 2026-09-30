@@ -843,7 +843,10 @@ impl App {
                     )
                     .await
                 {
-                    Ok(Ok(resumed)) => Ok(resumed),
+                    Ok(Ok(resumed)) => {
+                        view.set_history_notice(resumed.history_notice);
+                        Ok(resumed)
+                    }
                     Ok(Err(err))
                         if !permissions.confirm_preset
                             && let Some(restriction) =

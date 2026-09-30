@@ -22,6 +22,10 @@ pub(super) struct ThreadOpenState {
 }
 
 impl ThreadOpenState {
+    pub(super) fn set_history_notice(&mut self, notice: Option<&'static str>) {
+        self.history_notice = notice;
+    }
+
     pub(super) fn read_only(reason: ReadOnlyThread) -> Self {
         Self {
             restriction: Some(Restriction::ReadOnly(reason)),

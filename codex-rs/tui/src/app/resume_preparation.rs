@@ -736,6 +736,7 @@ impl App {
                         blocks_direct_input: thread_blocks_direct_input(&thread),
                         turns: thread.turns,
                         task_tools_available: view.task_tools_available(thread_id),
+                        history_notice: None,
                     };
                     let resume = (
                         started,
@@ -1089,7 +1090,9 @@ impl App {
         } else {
             self.forget_parked_root(key);
         }
-        Ok((resumed.thread, ThreadOpenState::default()))
+        let mut view = ThreadOpenState::default();
+        view.set_history_notice(resumed.thread.history_notice);
+        Ok((resumed.thread, view))
     }
 
     pub(super) async fn prepare_target_session(

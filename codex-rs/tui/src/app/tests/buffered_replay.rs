@@ -112,6 +112,7 @@ async fn check_reasoning_replay(attached: bool, heading: &str) {
                     turns: vec![turn],
                     blocks_direct_input: false,
                     task_tools_available: false,
+                    history_notice: None,
                 },
                 &mut snapshot,
             )
