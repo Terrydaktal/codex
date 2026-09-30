@@ -306,6 +306,7 @@ pub(crate) mod startup_bootstrap;
 mod startup_prompts;
 mod startup_warnings;
 pub(crate) mod thread_attachment;
+mod task_usage_aggregation;
 mod thread_event_buffer;
 mod thread_events;
 mod thread_goal_actions;
@@ -346,6 +347,7 @@ use self::side::SideParentStatusChange;
 use self::side::SideThreadState;
 use self::startup_prompts::*;
 pub(crate) use self::thread_events::ThreadInterruptFailure;
+use self::task_usage_aggregation::TaskUsageAggregationState;
 use self::thread_events::*;
 use self::thread_views::ThreadView;
 use self::thread_views::ThreadViews;
@@ -679,6 +681,7 @@ pub(crate) struct App {
     pane_resize: Option<side_pane::PaneResize>,
     passive_link_drag: Option<(ThreadId, Rect)>,
     sidebar_press: Option<side_focus::SidebarPress>,
+    task_usage_aggregation: TaskUsageAggregationState,
     primary_thread_id: Option<ThreadId>,
     last_subagent_backfill_attempt: Option<ThreadId>,
     primary_session_configured: Option<ThreadSessionState>,

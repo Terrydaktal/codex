@@ -1145,6 +1145,7 @@ impl App {
                 false
             }
         });
+        self.task_usage_aggregation.clear();
         self.threads
             .thread_event_channels
             .retain(|id, _| Some(*id) == voice_owner || self.threads.side_threads.contains_key(id));

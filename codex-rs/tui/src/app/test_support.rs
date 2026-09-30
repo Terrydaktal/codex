@@ -204,6 +204,7 @@ pub(crate) async fn make_test_app() -> Box<App> {
         pane_resize: None,
         passive_link_drag: None,
         sidebar_press: None,
+        task_usage_aggregation: TaskUsageAggregationState::default(),
         primary_thread_id: None,
         last_subagent_backfill_attempt: None,
         primary_session_configured: None,
