@@ -638,7 +638,7 @@ async fn assert_thread_resume_allows_writer_owned_by_another_process(
                 items_view: Some(TurnItemsView::NotLoaded),
             })
             .await?;
-        let turns: ThreadTurnsListResponse =
+        let turns: TurnsPage =
             timeout(DEFAULT_READ_TIMEOUT, secondary.read_response(turns_id)).await??;
         assert_eq!(turns.data.len(), 3);
     }
@@ -4798,6 +4798,9 @@ async fn cold_paginated_resume_restores_usage_without_loading_turns(compacted: b
                 model_context_window: Some(200_000),
             }),
             rate_limits: None,
+            account_id: None,
+            model: None,
+            service_tier: None,
         })),
     )
     .await?;
@@ -4924,6 +4927,9 @@ async fn cold_paginated_resume_omits_usage_when_its_turn_is_ambiguous(
                 model_context_window: Some(200_000),
             }),
             rate_limits: None,
+            account_id: None,
+            model: None,
+            service_tier: None,
         })),
     )
     .await?;
@@ -5184,6 +5190,7 @@ async fn thread_resume_token_usage_replay_can_belong_to_interrupted_turn() -> Re
             "timestamp": meta_rfc3339,
             "type": "event_msg",
             "payload": serde_json::to_value(EventMsg::TokenCount(TokenCountEvent {
+                account_id: None,
                 info: Some(TokenUsageInfo {
                     total_token_usage: TokenUsage {
                         input_tokens: 180,
@@ -5207,6 +5214,8 @@ async fn thread_resume_token_usage_replay_can_belong_to_interrupted_turn() -> Re
                     model_context_window: Some(200_000),
                 }),
                 rate_limits: None,
+                model: None,
+                service_tier: None,
             }))?,
         })
         .to_string(),

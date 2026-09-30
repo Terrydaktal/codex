@@ -86,6 +86,7 @@ pub(crate) struct Session {
     /// Finish saving review evidence even if the turn that recorded it is interrupted.
     pub(super) preserve_review_writes: bool,
     pub(crate) installation_id: String,
+    pub(crate) account_id: Option<String>,
     pub(super) tx_event: Sender<Event>,
     /// Installed by Guardian before its first review; forwards items and cancellation without
     /// transferring ownership of the private session's event receiver.
@@ -1598,7 +1599,7 @@ impl Session {
             let network_proxy_audit_metadata = NetworkProxyAuditMetadata {
                 conversation_id: Some(thread_id.to_string()),
                 app_version: Some(env!("CARGO_PKG_VERSION").to_string()),
-                user_account_id: account_id,
+                user_account_id: account_id.clone(),
                 auth_mode: auth_mode.map(|mode| mode.to_string()),
                 originator: Some(originator),
                 user_email: account_email,
@@ -2213,6 +2214,7 @@ impl Session {
                     .get::<PreserveReviewWrites>()
                     .is_some(),
                 installation_id,
+                account_id,
                 tx_event: tx_event.clone(),
                 parent_observer_event_tx: OnceLock::new(),
                 agent_status,

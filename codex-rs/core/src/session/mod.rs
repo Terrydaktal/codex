@@ -364,6 +364,7 @@ use crate::state::AutoCompactWindowIds;
 use crate::state::AutoCompactWindowSnapshot;
 use crate::state::PendingApproval;
 use crate::state::ReasoningEffortPin;
+use crate::state::RecordTokenUsageParams;
 use crate::state::SessionServices;
 use crate::state::SessionState;
 use crate::state::TaskKind;
@@ -6231,14 +6232,26 @@ impl Session {
         let Some(usage) = usage else {
             return;
         };
-        let record = self.state.lock().await.record_token_usage(
-            self.thread_id,
-            turn_context,
-            self.session_id(),
-            response_id.to_string(),
-            sampling_settings.map(|settings| settings.model_info.slug.as_str()),
-            usage,
-        );
+        let record = self
+            .state
+            .lock()
+            .await
+            .record_token_usage(RecordTokenUsageParams {
+                thread_id: self.thread_id,
+                turn_id: &turn_context.sub_id,
+                session_id: self.session_id(),
+                root_turn_id: turn_context.root_turn_id(),
+                response_id,
+                account_id: self.account_id.as_deref(),
+                model: sampling_settings
+                    .map(|settings| settings.model_info.slug.as_str())
+                    .unwrap_or(&turn_context.turn_metadata_state.turn_model),
+                service_tier: sampling_settings
+                    .map_or(turn_context.config.service_tier.as_deref(), |settings| {
+                        settings.service_tier.as_deref()
+                    }),
+                usage,
+            });
         if let Some(model) = &record.model {
             self.forward_guardian_usage(turn_context, model, response_id, usage, incomplete_error)
                 .await;
@@ -6442,7 +6455,13 @@ impl Session {
             let state = self.state.lock().await;
             state.token_info_and_rate_limits()
         };
-        let event = EventMsg::TokenCount(TokenCountEvent { info, rate_limits });
+        let event = EventMsg::TokenCount(TokenCountEvent {
+            info,
+            rate_limits,
+            account_id: self.account_id.clone(),
+            model: Some(turn_context.initial_settings.model_info.slug.clone()),
+            service_tier: turn_context.initial_settings.service_tier.clone(),
+        });
         self.send_event(turn_context, event).await;
     }
 

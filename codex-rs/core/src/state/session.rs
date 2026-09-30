@@ -127,6 +127,18 @@ pub(crate) struct SessionState {
     initial_settings_pending: bool,
 }
 
+pub(crate) struct RecordTokenUsageParams<'a> {
+    pub(crate) thread_id: ThreadId,
+    pub(crate) turn_id: &'a str,
+    pub(crate) session_id: SessionId,
+    pub(crate) root_turn_id: String,
+    pub(crate) response_id: &'a str,
+    pub(crate) account_id: Option<&'a str>,
+    pub(crate) model: &'a str,
+    pub(crate) service_tier: Option<&'a str>,
+    pub(crate) usage: &'a TokenUsage,
+}
+
 impl SessionState {
     /// Create a new session state mirroring previous `State::default()` semantics.
     #[cfg(test)]
@@ -261,13 +273,19 @@ impl SessionState {
 
     pub(crate) fn record_token_usage(
         &mut self,
-        thread_id: ThreadId,
-        turn: &TurnContext,
-        session_id: SessionId,
-        response_id: String,
-        sampling_model: Option<&str>,
-        usage: &TokenUsage,
+        params: RecordTokenUsageParams<'_>,
     ) -> TokenUsageRecord {
+        let RecordTokenUsageParams {
+            thread_id,
+            turn_id,
+            session_id,
+            root_turn_id,
+            response_id,
+            account_id,
+            model,
+            service_tier,
+            usage,
+        } = params;
         let mut turn_token_usage = self
             .latest_token_usage_record
             .as_ref()
@@ -287,13 +305,11 @@ impl SessionState {
             thread_id,
             turn_id: turn.sub_id.clone(),
             session_id,
-            root_turn_id: turn.root_turn_id(),
-            response_id,
-            model: Some(
-                sampling_model
-                    .unwrap_or(&turn.turn_metadata_state.turn_model)
-                    .to_owned(),
-            ),
+            root_turn_id,
+            response_id: response_id.to_string(),
+            account_id: account_id.map(str::to_string),
+            model: Some(model.to_string()),
+            service_tier: service_tier.map(str::to_string),
             usage: usage.clone(),
             turn_token_usage,
             thread_token_usage,
