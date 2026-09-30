@@ -82,6 +82,11 @@ pub(super) async fn create_thread(
             return Err(error);
         }
     }
+    writer_lock
+        .downgrade()
+        .map_err(|err| ThreadStoreError::Internal {
+            message: err.to_string(),
+        })?;
     store
         .insert_live_recorder(thread_id, recorder, thread_id, history_mode, writer_lock)
         .await?;
@@ -95,7 +100,7 @@ pub(super) async fn resume_thread(
 ) -> ThreadStoreResult<Arc<Vec<RolloutItem>>> {
     let mut cursor = store.live_writer_locks.lock(params.thread_id).await;
     store.ensure_live_recorder_absent(params.thread_id).await?;
-    let writer_lock = store.acquire_writer_lock(params.thread_id)?;
+    let writer_lock = store.acquire_live_writer_lock(params.thread_id)?;
     let rollout_path = match params.rollout_path {
         Some(rollout_path) => rollout_path,
         None => {

@@ -429,6 +429,23 @@ impl LocalThreadStore {
             })
     }
 
+    fn acquire_live_writer_lock(&self, thread_id: ThreadId) -> ThreadStoreResult<WriterLockGuard> {
+        self.writer_lock_coordinator
+            .acquire_live(thread_id)
+            .map(Arc::new)
+            .map_err(|err| {
+                if err.kind() == std::io::ErrorKind::WouldBlock {
+                    ThreadStoreError::Conflict {
+                        message: err.to_string(),
+                    }
+                } else {
+                    ThreadStoreError::Internal {
+                        message: err.to_string(),
+                    }
+                }
+            })
+    }
+
     async fn acquire_writer_locks(
         &self,
         thread_ids: &[ThreadId],
@@ -2071,11 +2088,21 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn live_writers_reject_cross_process_create_and_resume() {
+    async fn live_writers_reject_cross_process_create_and_allow_resume() {
         let home = TempDir::new().expect("temp dir");
         let config = test_config(home.path());
         let primary = LocalThreadStore::new(config.clone(), /*state_db*/ None);
         let secondary = LocalThreadStore::new(config, /*state_db*/ None);
+        let turn_started = |turn_id: &str| {
+            RolloutItem::EventMsg(EventMsg::TurnStarted(TurnStartedEvent {
+                turn_id: turn_id.to_string(),
+                root_turn_id: None,
+                trace_id: None,
+                started_at: None,
+                model_context_window: None,
+                collaboration_mode_kind: Default::default(),
+            }))
+        };
 
         for history_mode in [ThreadHistoryMode::Legacy, ThreadHistoryMode::Paginated] {
             let thread_id = ThreadId::default();
@@ -2105,7 +2132,7 @@ mod tests {
             let resume_params = ResumeThreadParams {
                 history_revision: snapshot.revision,
                 thread_id,
-                rollout_path: Some(rollout_path),
+                rollout_path: Some(rollout_path.clone()),
                 history: Some(Arc::new(expected.clone())),
                 include_archived: true,
                 metadata: thread_metadata(),
@@ -2117,24 +2144,68 @@ mod tests {
                 .expect_err("competing create should fail");
             assert!(matches!(error, ThreadStoreError::Conflict { .. }));
 
-            let error = secondary
-                .resume_thread(resume_params.clone())
-                .await
-                .expect_err("competing resume should fail");
-            assert!(matches!(error, ThreadStoreError::Conflict { .. }));
-
-            primary
-                .shutdown_thread(thread_id)
-                .await
-                .expect("release writer");
             let unchanged = secondary
                 .resume_thread(resume_params.clone())
                 .await
-                .expect("resume unchanged snapshot");
+                .expect("competing process should share live writer ownership");
             assert!(Arc::ptr_eq(
                 &unchanged,
                 resume_params.history.as_ref().unwrap()
             ));
+
+            let shared_items = [
+                turn_started("primary-after-shared-resume"),
+                turn_started("secondary-shared-write"),
+                turn_started("primary-stale-writer-refresh"),
+            ];
+            primary
+                .append_items(AppendThreadItemsParams {
+                    thread_id,
+                    items: vec![shared_items[0].clone()],
+                })
+                .await
+                .expect("append from primary writer");
+            secondary
+                .append_items(AppendThreadItemsParams {
+                    thread_id,
+                    items: vec![shared_items[1].clone()],
+                })
+                .await
+                .expect("append from secondary writer");
+            primary
+                .append_items(AppendThreadItemsParams {
+                    thread_id,
+                    items: vec![shared_items[2].clone()],
+                })
+                .await
+                .expect("append from primary writer after secondary");
+
+            let (items, _, _) = RolloutRecorder::load_rollout_items(rollout_path.as_path())
+                .await
+                .expect("load concurrently written rollout");
+            let turn_ids = items
+                .iter()
+                .filter_map(|item| match item {
+                    RolloutItem::EventMsg(EventMsg::TurnStarted(event)) => {
+                        Some(event.turn_id.as_str())
+                    }
+                    _ => None,
+                })
+                .collect::<Vec<_>>();
+            assert_eq!(
+                turn_ids,
+                vec![
+                    "primary-after-shared-resume",
+                    "secondary-shared-write",
+                    "primary-stale-writer-refresh",
+                ]
+            );
+            expected.extend(shared_items);
+
+            primary
+                .shutdown_thread(thread_id)
+                .await
+                .expect("shutdown primary writer");
 
             let late_edit = RolloutItem::ResponseItem(
                 ResponseItem::Message {
@@ -2156,17 +2227,21 @@ mod tests {
                     items: vec![late_edit.clone()],
                 })
                 .await
-                .expect("append before handing off writer ownership");
+                .expect("append after the initial snapshot with shared ownership");
             expected.push(late_edit);
-            secondary
-                .shutdown_thread(thread_id)
-                .await
-                .expect("shutdown should release writer ownership");
             let resumed = primary
                 .resume_thread(resume_params)
                 .await
-                .expect("resume after shutdown should acquire writer ownership");
+                .expect("shared resume should reload the stale snapshot");
             assert_eq!(serde_json::json!(*resumed), serde_json::json!(expected));
+            primary
+                .shutdown_thread(thread_id)
+                .await
+                .expect("shutdown primary writer");
+            secondary
+                .shutdown_thread(thread_id)
+                .await
+                .expect("shutdown secondary writer");
         }
     }
 
