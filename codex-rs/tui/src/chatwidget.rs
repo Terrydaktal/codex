@@ -415,6 +415,9 @@ use self::status_surfaces::CachedProjectRootName;
 mod thread_usage;
 pub(crate) use self::thread_usage::ThreadUsageOutcome;
 pub(crate) mod task_usage;
+pub(crate) use self::task_usage::TaskUsageContribution;
+mod task_usage_ledger;
+mod task_usage_scope;
 mod tool_lifecycle;
 mod tool_requests;
 mod transcript;
@@ -622,6 +625,7 @@ pub(crate) struct ChatWidget {
     // Only StatusView owns a report. Finishing a read after dismissal can still update the cache.
     active_status: std::sync::Weak<StatusReport>,
     pending_status_quota: HashMap<uuid::Uuid, std::sync::Weak<StatusReport>>,
+    task_usage_ledger: task_usage_ledger::TaskUsageLedger,
     pending_task_usage_summaries:
         HashMap<u64, Option<codex_protocol::protocol::TaskUsageSummaryEvent>>,
     next_task_usage_refresh_request_id: u64,
@@ -998,6 +1002,18 @@ pub(crate) fn token_usage_info_from_app_server(token_usage: ThreadTokenUsage) ->
         total_token_usage: token_usage.total.into(),
         last_token_usage: token_usage.last.into(),
         model_context_window: token_usage.model_context_window,
+    }
+}
+
+pub(crate) fn token_usage_from_app_server(
+    token_usage: codex_app_server_protocol::TokenUsageBreakdown,
+) -> TokenUsage {
+    TokenUsage {
+        total_tokens: token_usage.total_tokens,
+        input_tokens: token_usage.input_tokens,
+        cached_input_tokens: token_usage.cached_input_tokens,
+        output_tokens: token_usage.output_tokens,
+        reasoning_output_tokens: token_usage.reasoning_output_tokens,
     }
 }
 

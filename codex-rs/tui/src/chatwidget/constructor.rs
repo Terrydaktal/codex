@@ -135,6 +135,11 @@ impl ChatWidget {
             .iter()
             .map(PathUri::from_abs_path)
             .collect();
+        let task_usage_ledger = task_usage_ledger::TaskUsageLedger::load(
+            &config.codex_home,
+            config.cli_auth_credentials_store_mode,
+            config.auth_keyring_backend_kind(),
+        );
         let effective_service_tier = crate::service_tier_resolution::effective_service_tier(
             config.service_tier.as_deref(),
             local_settings.notices.fast_default_opt_out,
@@ -229,6 +234,7 @@ impl ChatWidget {
             inherited_quota_provider: None,
             active_status: std::sync::Weak::new(),
             pending_status_quota: HashMap::new(),
+            task_usage_ledger,
             pending_task_usage_summaries: HashMap::new(),
             next_task_usage_refresh_request_id: 0,
             pending_rate_limit_reset_request_id: None,

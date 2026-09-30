@@ -91,6 +91,7 @@ color-eyre = { workspace = true }
 crossterm = { workspace = true, features = ["base-layout-key", "bracketed-paste", "event-stream"] }
 derive_more = { workspace = true, features = ["debug", "is_variant"] }
 diffy = { workspace = true }
+fd-lock = { workspace = true }
 dirs = { workspace = true }
 dunce = { workspace = true }
 emojis = "0.9.1"

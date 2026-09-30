@@ -5504,6 +5504,7 @@ dependencies = [
  "dirs",
  "dunce",
  "emojis",
+ "fd-lock",
  "futures",
  "http 1.4.0",
  "icu_properties",
