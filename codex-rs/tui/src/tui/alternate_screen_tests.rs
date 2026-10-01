@@ -17,7 +17,7 @@ struct KeyboardScreens {
 }
 
 #[test]
-fn refreshed_mouse_policy_applies_to_fullscreen_and_overlays() {
+fn terminal_owned_pointer_input_survives_overlay_transitions() {
     for owned in [false, true] {
         let screen = AlternateScreen::default();
         let mut output = Vec::new();
@@ -41,22 +41,12 @@ fn refreshed_mouse_policy_applies_to_fullscreen_and_overlays() {
                 screen.set_mouse_policy(mouse);
                 input.apply(&screen, &mut output, next, owned).unwrap();
                 terminal.process(&std::mem::take(&mut output));
-                let capture = match next {
-                    MouseCapture::Inherit => owned,
-                    MouseCapture::Enabled => true,
-                    MouseCapture::Disabled => false,
-                };
-                let expected = if mouse == terminal_capabilities::MouseCapture::Enabled && capture {
-                    vt100::MouseProtocolMode::AnyMotion
-                } else {
-                    vt100::MouseProtocolMode::None
-                };
                 assert_eq!(
                     (
                         terminal.screen().alternate_screen(),
                         terminal.screen().mouse_protocol_mode()
                     ),
-                    (true, expected),
+                    (true, vt100::MouseProtocolMode::None),
                 );
             }
         }
@@ -462,7 +452,7 @@ fn failed_mouse_cleanup_still_leaves_owned_screen_and_remains_retryable() {
 
 #[cfg(not(windows))]
 #[test]
-fn pager_capture_restores_picker_input_without_a_screen_transition() {
+fn keyboard_only_pagers_restore_picker_input_without_a_screen_transition() {
     let screen = AlternateScreen::default();
     let mut output = Vec::new();
     let mut terminal = vt100::Parser::new(
@@ -479,12 +469,11 @@ fn pager_capture_restores_picker_input_without_a_screen_transition() {
         input
             .apply(&screen, &mut output, requested, /*owned*/ false)
             .unwrap();
-        let capture = requested != MouseCapture::Disabled;
         assert_eq!(
             output
                 .windows(b"\x1b[?1003h".len())
                 .any(|bytes| bytes == b"\x1b[?1003h"),
-            capture
+            false
         );
         terminal.process(&std::mem::take(&mut output));
         assert_eq!(
@@ -495,16 +484,8 @@ fn pager_capture_restores_picker_input_without_a_screen_transition() {
             ),
             (
                 true,
-                if capture {
-                    vt100::MouseProtocolMode::AnyMotion
-                } else {
-                    vt100::MouseProtocolMode::None
-                },
-                if capture {
-                    vt100::MouseProtocolEncoding::Sgr
-                } else {
-                    vt100::MouseProtocolEncoding::Default
-                }
+                vt100::MouseProtocolMode::None,
+                vt100::MouseProtocolEncoding::Default,
             ),
         );
         input
@@ -573,14 +554,11 @@ fn identical_default_request_retries_after_failed_fallback_cleanup() {
     }
     impl Write for PartialFailure {
         fn write(&mut self, bytes: &[u8]) -> Result<usize> {
-            if bytes == b"\x1b[?1000h\x1b[?1002h\x1b[?1003h" && !self.failed_setup {
-                self.output.extend_from_slice(b"\x1b[?1000h\x1b[?1002h");
+            if bytes == b"\x1b[?1007h" && !self.failed_setup {
                 self.failed_setup = true;
                 return Err(std::io::Error::other("partial setup"));
             }
-            if bytes == b"\x1b[?1006l\x1b[?1015l\x1b[?1003l\x1b[?1002l\x1b[?1000l"
-                && !self.failed_cleanup
-            {
+            if bytes == b"\x1b[?1007h" && !self.failed_cleanup {
                 self.failed_cleanup = true;
                 return Err(std::io::Error::other("partial cleanup"));
             }
@@ -592,8 +570,10 @@ fn identical_default_request_retries_after_failed_fallback_cleanup() {
         }
     }
     let screen = AlternateScreen::default();
+    let mut output = Vec::new();
+    enter_with_mouse_enabled(&screen, &mut output, /*capture_mouse*/ false).unwrap();
     let mut writer = PartialFailure {
-        output: Vec::new(),
+        output,
         failed_setup: false,
         failed_cleanup: false,
     };

@@ -20,6 +20,7 @@ use crossterm::SynchronizedUpdate;
 use crossterm::cursor::SetCursorStyle;
 use crossterm::event::DisableBracketedPaste;
 use crossterm::event::DisableFocusChange;
+use crossterm::event::DisableMouseCapture;
 use crossterm::event::EnableBracketedPaste;
 #[cfg(not(windows))]
 use crossterm::event::EnableFocusChange;
@@ -261,7 +262,8 @@ mod tests {
 fn set_modes() -> Result<terminal_capabilities::SessionCapabilities> {
     ensure_virtual_terminal_processing()?;
 
-    execute!(stdout(), EnableBracketedPaste)?;
+    // Keep selection and pointer input with the terminal, including after an unclean exit.
+    execute!(stdout(), DisableMouseCapture, EnableBracketedPaste)?;
 
     enable_raw_mode()?;
     #[cfg(windows)]
@@ -678,7 +680,8 @@ pub enum TuiEvent {
     Key(KeyEvent),
     /// A bracketed paste payload normalized by the app layer before it reaches the composer.
     Paste(String),
-    /// A terminal mouse event for pointer interactions.
+    /// Retained for upstream widget internals; production input leaves the mouse terminal-owned.
+    #[cfg_attr(not(test), allow(dead_code))]
     Mouse(MouseEvent),
     /// A terminal size notification and its reported dimensions.
     ///
@@ -710,12 +713,8 @@ pub(crate) enum MouseCapture {
 }
 
 impl MouseCapture {
-    fn captures_mouse(self, owned_screen: bool) -> bool {
-        match self {
-            Self::Inherit => owned_screen,
-            Self::Enabled => true,
-            Self::Disabled => false,
-        }
+    fn captures_mouse(self, _owned_screen: bool) -> bool {
+        false
     }
 }
 
@@ -906,7 +905,7 @@ impl Tui {
             self.owned_screen = true;
             if self.is_alt_screen_active() {
                 ALTERNATE_SCREEN
-                    .configure_input(self.terminal.backend_mut(), /*capture_mouse*/ true)
+                    .configure_input(self.terminal.backend_mut(), /*capture_mouse*/ false)
             } else {
                 self.enter_alt_screen()
             }
