@@ -77,8 +77,8 @@ impl TranscriptView {
                 self.move_copy_target(cells, code)
             }
             KeyCode::Esc => self.jump_to_latest(),
-            _ if key.code == KeyCode::Enter || crate::text_selection::is_copy_key(key) => {
-                return Some(ViewAction::CopyAndFollow(
+            _ if crate::text_selection::is_copy_key(key) => {
+                return Some(ViewAction::Copy(
                     self.selected_text(cells).unwrap_or_default(),
                 ));
             }

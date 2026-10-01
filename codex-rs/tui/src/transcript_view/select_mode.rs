@@ -240,9 +240,6 @@ impl TranscriptView {
         let pressed = key.kind == KeyEventKind::Press;
         if crate::text_selection::is_copy_key(key)
             || (code == KeyCode::Char('y') && modifiers == KeyModifiers::NONE)
-            || (code == KeyCode::Enter
-                && modifiers == KeyModifiers::NONE
-                && key.kind == KeyEventKind::Press)
         {
             let Some(text) = self.selected_text(cells).filter(|text| !text.is_empty()) else {
                 if code == KeyCode::Enter {
@@ -250,10 +247,13 @@ impl TranscriptView {
                 }
                 return Some(ViewAction::Changed);
             };
-            return Some(if code == KeyCode::Enter {
-                ViewAction::CopyAndFollow(text)
+            return Some(ViewAction::Copy(text));
+        }
+        if code == KeyCode::Enter && modifiers == KeyModifiers::NONE {
+            return Some(if self.has_selection_range() {
+                ViewAction::Changed
             } else {
-                ViewAction::Copy(text)
+                self.exit_select_mode()
             });
         }
         if pressed && code == KeyCode::Esc && modifiers == KeyModifiers::NONE {

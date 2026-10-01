@@ -24,7 +24,7 @@ impl TranscriptView {
             return Some(TranscriptFooter {
                 text: vec![
                     Line::from(format!("Copy {}", mode.label.to_lowercase())).bold(),
-                    navigation_line("↑/↓/j/k select · g/G ends · enter copy · esc close"),
+                    navigation_line("↑/↓/j/k select · g/G ends · ctrl+c copy · esc close"),
                 ]
                 .into(),
                 cursor_column: None,
@@ -98,13 +98,13 @@ impl TranscriptView {
                 let copy = crate::key_hint::ctrl(KeyCode::Char('c')).display_label();
                 [
                     format!(
-                        "arrows/hjkl/w/b/e/shift+arrows move · home/end/0/$/g/G/⌃home/⌃end ends · pgup/pgdn/⌃b/⌃f/⌃u/⌃d page · v/space/V mark · o swap · / find · y/{copy} copy · enter copy & latest · esc clear · q close"
+                        "arrows/hjkl/w/b/e/shift+arrows move · home/end/0/$/g/G/⌃home/⌃end ends · pgup/pgdn/⌃b/⌃f/⌃u/⌃d page · v/space/V mark · o swap · / find · y/{copy} copy · esc clear · q close"
                     ),
                     format!(
-                        "arrows/hjkl move · o swap · y/{copy} copy · enter copy & latest · esc clear · q close"
+                        "arrows/hjkl move · o swap · y/{copy} copy · esc clear · q close"
                     ),
-                    format!("y/{copy} copy · enter copy & latest · esc clear · q close"),
-                    "enter copy · q close".to_owned(),
+                    format!("y/{copy} copy · esc clear · q close"),
+                    "ctrl+c copy · q close".to_owned(),
                 ]
             } else {
                 [
@@ -136,7 +136,7 @@ impl TranscriptView {
                         [
                             self.status_line_with_navigation(
                                 &format!(
-                                    "{} copy · enter copy & follow · esc clear",
+                                    "{} copy · esc clear",
                                     crate::key_hint::ctrl(KeyCode::Char('c')).display_label()
                                 ),
                                 motion,
@@ -288,11 +288,11 @@ fn selection_hint(width: u16) -> Line<'static> {
     first_fitting_line(
         [
             &format!(
-                "{} copy · enter copy & follow · esc clear",
+                "{} copy · esc clear",
                 crate::key_hint::ctrl(KeyCode::Char('c')).display_label()
             ),
-            "enter copy & follow · esc clear",
-            "enter copy+↓ · esc",
+            "ctrl+c copy · esc clear",
+            "ctrl+c copy · esc",
             "esc clear",
         ]
         .map(navigation_line),

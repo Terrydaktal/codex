@@ -12,7 +12,6 @@ use crate::legacy_core::config::TerminalResizeReflowConfig;
 use crate::legacy_core::config::TerminalResizeReflowMaxRows;
 use crate::transcript_mode::TranscriptMode;
 use codex_config::ConfigLayerStack;
-use codex_config::types::CopyOnSelect;
 use codex_config::types::History;
 use codex_config::types::Notice;
 use codex_config::types::Tui;
@@ -184,17 +183,9 @@ impl LocalSettings {
         Ok(settings)
     }
 
-    /// Copy on release unless the default copy shortcut reaches the application.
+    /// Retain legacy settings compatibility without enabling automatic clipboard writes.
     pub(crate) fn copy_on_select(&self) -> bool {
-        self.copy_on_select_with(crate::terminal_capabilities::forwards_copy_shortcut())
-    }
-
-    fn copy_on_select_with(&self, forwards_copy_shortcut: bool) -> bool {
-        match self.tui.copy_on_select {
-            CopyOnSelect::Always => true,
-            CopyOnSelect::Never => false,
-            CopyOnSelect::Auto => !forwards_copy_shortcut,
-        }
+        false
     }
 
     pub(crate) fn terminal_resize_reflow(&self) -> TerminalResizeReflowConfig {

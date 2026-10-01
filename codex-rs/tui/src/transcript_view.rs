@@ -1045,5 +1045,5 @@ mod tests;
 mod markdown_copy_tests;
 
 #[cfg(test)]
-#[path = "transcript_view/copy_on_select_tests.rs"]
-mod copy_on_select_tests;
+#[path = "transcript_view/manual_copy_tests.rs"]
+mod manual_copy_tests;

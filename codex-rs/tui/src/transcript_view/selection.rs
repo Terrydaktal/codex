@@ -703,11 +703,7 @@ impl TranscriptView {
         match result {
             Ok(crate::clipboard_copy::CopyStatus::Confirmed) => {
                 if clear_selection {
-                    let copy_mode = self.copy_mode.is_some();
                     self.end_selection(cells);
-                    if copy_mode {
-                        self.jump_to_latest();
-                    }
                 }
             }
             Ok(crate::clipboard_copy::CopyStatus::Pending(id)) => {
@@ -718,7 +714,7 @@ impl TranscriptView {
                         end: selection.end,
                         position: self.position,
                         detailed: self.detailed,
-                        follow: clear_selection && self.copy_mode.is_some(),
+                        follow: false,
                         clear_selection,
                         characters,
                     });
@@ -844,7 +840,7 @@ impl TranscriptView {
             self.end_selection(cells);
         }
         self.show_copy_feedback(&completion.1, characters);
-        Some(pending.follow && completion.1 == Ok(crate::clipboard_copy::CopyStatus::Confirmed))
+        Some(false)
     }
 
     /// A stationary click begun at Latest still belongs to the fresh screen until it selects text.

@@ -2013,8 +2013,9 @@ async fn chat_scroll_keys_move_one_wrapped_row_and_preserve_the_draft() -> Resul
 
 #[tokio::test]
 async fn fullscreen_composer_mouse_copy_and_input_ownership() -> Result<()> {
+async fn fullscreen_composer_explicit_copy_and_input_ownership() -> Result<()> {
     let mut app = crate::app::test_support::make_test_app().await;
-    app.local_settings.tui.copy_on_select = CopyOnSelect::Never;
+    app.local_settings.tui.copy_on_select = CopyOnSelect::Always;
     let mut server = Box::pin(crate::start_embedded_app_server_for_picker(&app.config)).await?;
     let mut tui = crate::tui::test_support::make_test_tui()?;
     tui.set_owned_screen(/*owned*/ true)?;
@@ -2132,7 +2133,7 @@ async fn fullscreen_composer_mouse_copy_and_input_ownership() -> Result<()> {
     app.render_owned_transcript(&mut tui, size)?;
     assert!(row_containing(&tui, "Copied 5 chars to host clipboard") < y);
     insta::assert_snapshot!(
-        "fullscreen_composer_right_click_copy",
+        "fullscreen_composer_explicit_copy",
         format!(
             "{}\n\n{}",
             selection_frames.join("\n\n"),

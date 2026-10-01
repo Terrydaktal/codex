@@ -1,9 +1,7 @@
 //! Transcript gestures leave ordinary typing and composer editing with the existing input path.
 //! Stationary link clicks open on release; dragging or scrolling keeps the gesture in selection.
 //! Shift-click extends the existing selection from its original text unit.
-//! Optional automatic copying happens only when a nonempty mouse selection is released.
-//! Automatic copies optionally clear the selection; explicit copies always clear it after
-//! confirmed delivery.
+//! Mouse selection never writes to the clipboard; explicit copy shortcuts request delivery.
 //! Wheel input accumulates fractional rows and discards the remainder when direction reverses.
 
 use crate::key_hint::KeyBindingListExt;
@@ -487,12 +485,6 @@ impl TranscriptView {
                     self.scroll(cells, rows);
                 }
             }
-            MouseEventKind::Down(MouseButton::Right) if inside => {
-                return self
-                    .selected_text(cells)
-                    .filter(|text| !text.is_empty())
-                    .map(ViewAction::Copy);
-            }
             MouseEventKind::Down(MouseButton::Left) => {
                 return self.pointer_down(event, cells, mode);
             }
@@ -535,14 +527,6 @@ impl TranscriptView {
                 if let Some(link) = link {
                     return Some(link.into());
                 }
-                if let Some(text) = selected.filter(|text| !text.is_empty()) {
-                    if self.copy_on_select {
-                        return Some(ViewAction::CopyOnSelect(text));
-                    }
-                    if self.primary_selection {
-                        return Some(ViewAction::PrimarySelection(text));
-                    }
-                }
             }
             _ => return None,
         }
@@ -554,20 +538,15 @@ impl TranscriptView {
         key: KeyEvent,
         cells: &[Arc<dyn HistoryCell>],
     ) -> Option<ViewAction> {
-        if crate::text_selection::is_copy_key(key)
-            || (key.modifiers == KeyModifiers::NONE && key.code == KeyCode::Enter)
-        {
+        if crate::text_selection::is_copy_key(key) {
             return Some(
                 self.selected_text(cells)
                     .filter(|text| !text.is_empty())
-                    .map_or(ViewAction::Changed, |text| {
-                        if key.code == KeyCode::Enter {
-                            ViewAction::CopyAndFollow(text)
-                        } else {
-                            ViewAction::Copy(text)
-                        }
-                    }),
+                    .map_or(ViewAction::Changed, ViewAction::Copy),
             );
+        }
+        if key.modifiers == KeyModifiers::NONE && key.code == KeyCode::Enter {
+            return Some(ViewAction::Changed);
         }
         if key.code == KeyCode::Esc {
             self.end_selection(cells);
@@ -678,5 +657,5 @@ impl TranscriptView {
 mod tests;
 
 #[cfg(test)]
-#[path = "right_click_copy_tests.rs"]
-mod right_click_copy_tests;
+#[path = "copy_delivery_tests.rs"]
+mod copy_delivery_tests;

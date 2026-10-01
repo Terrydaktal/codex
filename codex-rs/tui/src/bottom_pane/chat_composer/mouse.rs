@@ -1,7 +1,7 @@
 //! Mouse gestures flush pending typing before layout and hit testing. Left dragging selects
 //! editable text using the textarea's last rendered viewport and hides completion suggestions.
 //! Double/triple clicks select words/logical lines using the transcript's shared gesture rules.
-//! Selection release follows the transcript/footer copy policy while keeping editable text selected.
+//! Mouse selection and right-clicking never copy the draft.
 //! Explicit copy preserves the draft and cursor, and clears after confirmed delivery.
 //! Wheel browsing uses the current viewport without changing popup or selection ownership.
 
@@ -10,7 +10,6 @@ use crate::clipboard_copy::CopyStatus;
 use crate::clipboard_copy::worker::CopyResult;
 use crate::tui::SelectionCopy;
 use crate::tui::TuiEvent;
-use crossterm::event::MouseButton;
 use crossterm::event::MouseEvent;
 use crossterm::event::MouseEventKind;
 
@@ -61,10 +60,8 @@ impl ChatComposer {
         event: &TuiEvent,
         copy: impl FnOnce(&str) -> Result<CopyStatus, String>,
     ) -> Option<(usize, Result<CopyStatus, String>)> {
-        let copy_requested = matches!(event, TuiEvent::Key(key) if crate::text_selection::is_copy_key(*key))
-            || matches!(event, TuiEvent::Mouse(mouse)
-                    if mouse.kind == MouseEventKind::Down(MouseButton::Right)
-                        && self.draft.textarea.contains_mouse(*mouse));
+        let copy_requested =
+            matches!(event, TuiEvent::Key(key) if crate::text_selection::is_copy_key(*key));
         if !copy_requested
             || !self.draft.input_enabled
             || self.history_search.is_some()
@@ -92,22 +89,11 @@ impl ChatComposer {
 
     pub(crate) fn copy_selection_on_release(
         &mut self,
-        event: MouseEvent,
-        selection_copy: SelectionCopy,
-        copy: impl FnOnce(&str, SelectionCopy) -> (CopyResult, Option<std::sync::Arc<()>>),
+        _event: MouseEvent,
+        _selection_copy: SelectionCopy,
+        _copy: impl FnOnce(&str, SelectionCopy) -> (CopyResult, Option<std::sync::Arc<()>>),
     ) -> Option<(usize, Option<CopyResult>)> {
-        if event.kind != MouseEventKind::Up(MouseButton::Left) {
-            return None;
-        }
-        let range = self.draft.textarea.mouse_selection_range()?;
-        let text = &self.draft.textarea.text()[range];
-        let char_count = text.chars().count();
-        let (result, primary_owner) = copy(text, selection_copy);
-        self.draft.textarea.retain_primary(primary_owner);
-        if selection_copy.copies_clipboard() {
-            return Some((char_count, Some(result)));
-        }
-        Some((char_count, None))
+        None
     }
 
     pub(crate) fn clear_mouse_selection(&mut self) {
