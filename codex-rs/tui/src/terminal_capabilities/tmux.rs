@@ -3,6 +3,8 @@
 //! Mouse capture is suppressed only when the containing session explicitly reports mouse off.
 //! Missing tmux or an inconclusive probe preserves the normal input policy.
 
+use std::path::Path;
+use std::path::PathBuf;
 use std::process::Command;
 use std::process::Stdio;
 use std::sync::atomic::AtomicBool;
@@ -37,7 +39,36 @@ impl MouseCapture {
 }
 
 fn command() -> Option<Command> {
-    let executable = codex_utils_path::system_executable("tmux")?;
+    command_for_installation(dirs::home_dir().as_deref(), || {
+        codex_utils_path::system_executable("tmux")
+    })
+}
+
+fn command_for_installation(
+    home: Option<&Path>,
+    system_executable: impl FnOnce() -> Option<PathBuf>,
+) -> Option<Command> {
+    // Honor the user's explicit tmux installation without searching ambient PATH.
+    let user_executable = home.filter(|home| home.is_absolute()).and_then(|home| {
+        let path = dunce::canonicalize(
+            home.join(".local/bin")
+                .join(format!("tmux{}", std::env::consts::EXE_SUFFIX)),
+        )
+        .ok()?;
+        let metadata = path.metadata().ok()?;
+        if !metadata.is_file() {
+            return None;
+        }
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            if metadata.permissions().mode() & 0o111 == 0 {
+                return None;
+            }
+        }
+        Some(path)
+    });
+    let executable = user_executable.or_else(system_executable)?;
     let path = codex_utils_path::system_path().ok()?;
     let mut command = Command::new(executable);
     command
