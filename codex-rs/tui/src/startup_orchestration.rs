@@ -661,7 +661,8 @@ pub(super) async fn run_main_inner(
         None
     };
     let auto_start_daemon = cfg!(any(unix, windows))
-        && (cli.agents_overview || config.features.enabled(Feature::DaemonAutoStart))
+        && daemon_exclusion.is_none()
+        && config.features.enabled(Feature::DaemonAutoStart)
         && implicit_connection
         && !cli.no_daemon
         && !app_server_target.uses_remote_workspace();
@@ -850,6 +851,7 @@ pub(super) async fn run_main_inner(
         _ if cli.agents_overview => "agents",
         _ if elevated_warning.is_some() => "elevated_windows",
         (_, Some("--no-daemon")) => "explicit_no_daemon",
+        (_, Some(daemon_startup::PER_WINDOW_DEFAULT)) => "per_window_default",
         (_, Some(_)) => "incompatible_option",
         _ if auto_start_daemon => "auto_start",
         (AppServerTarget::LocalDaemon { .. }, _) => "existing_daemon",

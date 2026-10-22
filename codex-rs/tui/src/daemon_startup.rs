@@ -1,10 +1,6 @@
-//! Local daemon launch policy. Explicit embedded launches never discover or start a daemon;
-//! optional attachment may fall back to embedded mode, while automatic launches
-//! require a compatible shared server and a successful connection, except when
-//! the Windows launcher forbids detaching a missing server. Elevated local
-//! Windows sessions use explicit embedded behavior before discovery or startup.
-//! Explicit feature overrides are compared with the daemon's reported
-//! configuration; removed features are inert, and unreported features are assumed disabled.
+//! Local TUI launches use a per-window embedded backend, without daemon discovery or startup.
+//! Shared-server selection is reserved for explicit agents or remote launches. Transport and
+//! compatibility handling remain available for those explicitly selected shared connections.
 
 use super::*;
 use crate::app_server_session::is_method_not_found;
@@ -63,6 +59,7 @@ pub fn uses_wsl_drvfs(codex_home: &std::path::Path) -> bool {
 
 #[cfg(any(windows, test))]
 pub(super) const ELEVATED_LAUNCH_WARNING: &str = "Running as administrator: shared background server disabled. To enable it, restart Codex in a terminal without administrator permissions.";
+pub(super) const PER_WINDOW_DEFAULT: &str = "per-window default";
 
 #[derive(Debug, thiserror::Error)]
 #[error("Cannot use the shared background server: {reason}.\n{FAILURE_HINT}")]
@@ -95,6 +92,7 @@ pub(super) fn exclusion(
             cli.strict_config,
             cli.bypass_hook_trust,
         )
+        .or(Some(PER_WINDOW_DEFAULT))
     }
 }
 
