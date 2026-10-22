@@ -67,6 +67,8 @@ mod marketplace_cmd;
 mod mcp_cmd;
 mod mcp_login;
 mod migrate_nfs_db;
+#[cfg(all(target_os = "linux", target_env = "gnu"))]
+mod memory_allocator;
 mod migrate_rollouts;
 mod plugin_cmd;
 mod queue_cmd;
@@ -1031,6 +1033,8 @@ fn stage_str(stage: Stage) -> &'static str {
 }
 
 fn main() -> anyhow::Result<()> {
+    #[cfg(all(target_os = "linux", target_env = "gnu"))]
+    memory_allocator::configure_before_threads();
     codex_build_info::initialize!();
     // arg0_dispatch strips the credential before any helpers or threads start.
     let resume_token = std::env::var(codex_arg0::TERMINAL_RESUME_TOKEN_ENV).ok();
@@ -1047,6 +1051,9 @@ fn main() -> anyhow::Result<()> {
             return codex_cli::shared_sandbox_launcher::run(arg0_paths.codex_linux_sandbox_exe)
                 .await;
         }
+        // Start only after arg0 dispatch: sandbox/exec helpers must not inherit a thread.
+        #[cfg(all(target_os = "linux", target_env = "gnu"))]
+        let _memory_reclaimer = memory_allocator::start();
         // Finish polling the large subcommand dispatcher before polling interactive TUI events.
         let dispatch = dispatch_cli(arg0_paths, remote_control_disabled, resume_token);
         if let Some(tui) = Box::pin(dispatch).await? {
