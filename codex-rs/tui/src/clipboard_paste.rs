@@ -1,5 +1,5 @@
-//! Read and persist pasted images on the TUI host. A pending paste owns its temporary
-//! files until the originating composer accepts them into the session's image registry.
+//! Read clipboard images and text on the TUI host. Clipboard images can be snapshotted
+//! as inline PNG data URLs, independently of the source clipboard owner or path.
 
 pub(crate) mod image_job;
 #[cfg(target_os = "macos")]
@@ -10,11 +10,47 @@ mod windows;
 #[cfg(target_os = "linux")]
 mod wsl_image;
 
+use base64::Engine;
 use std::collections::HashMap;
 use std::path::Path;
 use std::path::PathBuf;
 use std::sync::Mutex;
 use tempfile::Builder;
+
+// Leave headroom below the WebSocket server's 64 MiB message limit.
+pub(crate) const MAX_CLIPBOARD_IMAGE_DATA_URL_BYTES: usize = 32 * 1024 * 1024;
+
+pub(crate) fn inline_png(png: &[u8]) -> Result<String, PasteImageError> {
+    const PREFIX: &str = "data:image/png;base64,";
+    if png.len().div_ceil(3).saturating_mul(4) + PREFIX.len() > MAX_CLIPBOARD_IMAGE_DATA_URL_BYTES {
+        return Err(PasteImageError::EncodeFailed(
+            "clipboard image exceeds the 32 MiB transport limit".into(),
+        ));
+    }
+    let mut url = PREFIX.to_owned();
+    base64::engine::general_purpose::STANDARD.encode_string(png, &mut url);
+    Ok(url)
+}
+
+pub(crate) fn encode_inline_images(
+    images: impl IntoIterator<Item = image::DynamicImage>,
+) -> Result<Vec<String>, PasteImageError> {
+    let mut remaining = MAX_CLIPBOARD_IMAGE_DATA_URL_BYTES;
+    images
+        .into_iter()
+        .map(|image| {
+            let mut png = std::io::Cursor::new(Vec::new());
+            image
+                .write_to(&mut png, image::ImageFormat::Png)
+                .map_err(|error| PasteImageError::EncodeFailed(error.to_string()))?;
+            let url = inline_png(png.get_ref())?;
+            remaining = remaining.checked_sub(url.len()).ok_or_else(|| {
+                PasteImageError::EncodeFailed("clipboard images exceed the 32 MiB limit".into())
+            })?;
+            Ok(url)
+        })
+        .collect()
+}
 
 pub(crate) const MAX_PASTED_IMAGE_BYTES: u64 = 1024 * 1024 * 1024;
 
@@ -165,6 +201,14 @@ impl EncodedImageFormat {
             EncodedImageFormat::Other => "IMG",
         }
     }
+}
+
+#[cfg(test)]
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PastedImageInfo {
+    pub width: u32,
+    pub height: u32,
+    pub encoded_format: EncodedImageFormat, // Always PNG for now.
 }
 
 /// Recognize the first image before checking model support so text pastes still fall back.
@@ -549,6 +593,10 @@ pub fn pasted_image_format(path: &Path) -> EncodedImageFormat {
 #[cfg(all(test, not(target_os = "android")))]
 #[path = "clipboard_paste_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "clipboard_paste_image_tests.rs"]
+mod inline_image_tests;
 
 #[cfg(test)]
 mod pasted_search_query_tests {

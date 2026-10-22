@@ -5,6 +5,7 @@ use super::*;
 use crate::clipboard_copy::worker::CopyResult;
 use crate::clipboard_paste::PasteImageError;
 use crate::clipboard_paste::image_job::ImageJob;
+use crate::clipboard_paste::image_job::PastedImageBatch;
 use crate::tui::TuiEvent;
 
 const IMAGE_PASTE_REPEAT_WINDOW: Duration = Duration::from_millis(/*millis*/ 250);
@@ -85,10 +86,23 @@ impl ChatWidget {
         };
         let context = pending.context;
         match result {
-            Ok(paths) => {
+            Ok(PastedImageBatch::Files(paths)) => {
                 if self.can_attach_clipboard_image(context) {
                     self.bottom_pane.finish_image_paste(paths);
                     self.refresh_startup_recovery();
+                }
+            }
+            Ok(PastedImageBatch::Inline(urls)) => {
+                if self.can_attach_clipboard_image(context) {
+                    match self.check_inline_clipboard_budget(&urls) {
+                        Ok(()) => {
+                            self.bottom_pane.finish_inline_image_paste(urls);
+                            self.refresh_startup_recovery();
+                        }
+                        Err(error) => {
+                            self.add_error_message(format!("Failed to paste image: {error}"))
+                        }
+                    }
                 }
             }
             Err(error) => self.add_error_message(format!("Failed to paste image: {error}")),
@@ -152,6 +166,17 @@ impl ChatWidget {
         context: ClipboardPasteContext,
         text_fallback: Option<KeyCode>,
     ) -> Result<(), PasteImageError> {
+        #[cfg(test)]
+        if let Some(paster) = self.clipboard_image_paster {
+            let (url, _) = paster()?;
+            if !self.can_attach_clipboard_image(context) {
+                return Ok(());
+            }
+            self.check_inline_clipboard_budget(std::slice::from_ref(&url))?;
+            self.bottom_pane.attach_clipboard_image(url);
+            self.refresh_startup_recovery();
+            return Ok(());
+        }
         let result = crate::clipboard_paste::read_clipboard_images(|| true)
             .and_then(|images| self.attach_clipboard_images(images, context));
         self.suppress_image_paste_until = Instant::now() + IMAGE_PASTE_REPEAT_WINDOW;

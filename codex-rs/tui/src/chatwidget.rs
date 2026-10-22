@@ -222,6 +222,10 @@ use crate::bottom_pane::SelectionItem;
 use crate::bottom_pane::SelectionViewParams;
 use crate::bottom_pane::custom_prompt_view::CustomPromptView;
 use crate::bottom_pane::popup_consts::standard_popup_hint_line;
+#[cfg(test)]
+use crate::clipboard_paste::PasteImageError;
+#[cfg(test)]
+use crate::clipboard_paste::PastedImageInfo;
 use crate::collaboration_modes;
 use crate::diff_render::display_path_for;
 use crate::exec_cell::ExecCell;
@@ -671,6 +675,8 @@ pub(crate) struct ChatWidget {
     pending_image_paste: Option<clipboard::PendingImagePaste>,
     /// Legacy terminals report auto-repeat as new presses; suppress the burst after a slow paste.
     suppress_image_paste_until: Instant,
+    #[cfg(test)]
+    clipboard_image_paster: Option<fn() -> Result<(String, PastedImageInfo), PasteImageError>>,
     copy_last_response_binding: Vec<KeyBinding>,
     running_commands: HashMap<String, RunningCommand>,
     pub(crate) collab_agent_metadata: Arc<HashMap<ThreadId, AgentMetadata>>,

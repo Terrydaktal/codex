@@ -87,6 +87,15 @@ impl TextArea {
         (!range.is_empty()).then_some(range)
     }
 
+    pub(crate) fn delete_mouse_selection(&mut self) -> bool {
+        let Some(range) = self.mouse_selection_range() else {
+            return false;
+        };
+        self.vim_commands = VimCommandState::default();
+        self.replace_range(range, "");
+        true
+    }
+
     /// Consume events at the edges too, but only detach from the caret if the viewport moves.
     pub(crate) fn scroll_mouse(&self, event: MouseEvent, state: &mut TextAreaState) -> bool {
         let area = self.rendered_area.get();

@@ -1429,6 +1429,13 @@ impl BottomPane {
         self.composer.remote_image_urls()
     }
 
+    pub(crate) fn attach_clipboard_image(&mut self, url: String) {
+        if !self.has_active_view() {
+            self.composer.attach_clipboard_image(url);
+            self.request_redraw();
+        }
+    }
+
     pub(crate) fn take_remote_image_urls(&mut self) -> Vec<String> {
         let urls = self.composer.take_remote_image_urls();
         self.request_redraw();
@@ -2533,6 +2540,15 @@ impl BottomPane {
 
     pub(crate) fn finish_image_paste(&mut self, paths: Vec<tempfile::TempPath>) {
         self.composer.finish_image_paste(paths);
+    }
+
+    pub(crate) fn finish_inline_image_paste(&mut self, urls: Vec<String>) {
+        self.composer.finish_inline_image_paste(urls);
+    }
+
+    #[cfg(test)]
+    pub(crate) fn attach_image(&mut self, path: PathBuf) {
+        self.attach_images([path]);
     }
 
     pub(crate) fn is_in_paste_burst(&self) -> bool {

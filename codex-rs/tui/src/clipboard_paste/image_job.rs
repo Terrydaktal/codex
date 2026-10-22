@@ -1,10 +1,8 @@
 //! One session-owned image reader survives chat switches, so an uninterruptible
-//! native read cannot start a backlog. The draft owns cancellation and the files
-//! to unlink, including while the worker still has one open for writing.
+//! native read cannot start a backlog. Conversations get inline image bytes; Dot
+//! uploads keep the file staging path and its cancellation/cleanup guards.
 
 use super::PasteImageError;
-#[cfg(target_os = "linux")]
-use super::PastedImages;
 use crate::tui::FrameRequester;
 use std::sync::mpsc;
 use std::time::Duration;
@@ -23,8 +21,14 @@ pub(crate) struct ImageJob {
 }
 
 pub(crate) enum Progress {
+    Inline(Vec<String>),
     Writing(TempPath),
     Done(Result<(), PasteImageError>),
+}
+
+pub(crate) enum PastedImageBatch {
+    Inline(Vec<String>),
+    Files(Vec<TempPath>),
 }
 
 impl Progress {
@@ -49,7 +53,11 @@ impl ImageWorker {
         })
     }
 
-    pub(crate) fn start(&mut self, frames: FrameRequester) -> Result<ImageJob, PasteImageError> {
+    pub(crate) fn start(
+        &mut self,
+        frames: FrameRequester,
+        stage_files: bool,
+    ) -> Result<ImageJob, PasteImageError> {
         if let Some((_, done)) = &self.active
             && matches!(done.try_recv(), Err(mpsc::TryRecvError::Empty))
         {
@@ -67,23 +75,36 @@ impl ImageWorker {
             .name("clipboard-image".into())
             .spawn(move || {
                 let active = || !cancel.is_cancelled() && Instant::now() < deadline;
-                let own = |path| {
-                    if !active() {
-                        return Err(std::io::Error::other("clipboard image paste cancelled"));
+                let images = super::read_clipboard_images(active);
+                let progress = if stage_files {
+                    let own = |path| {
+                        sender
+                            .send(Progress::Writing(path))
+                            .map_err(|_| std::io::Error::other("clipboard image paste cancelled"))
+                    };
+                    let result = images.and_then(|images| super::stage_images(images, own));
+                    #[cfg(target_os = "linux")]
+                    let result = result.or_else(|err| {
+                        let png = super::try_wsl_clipboard_fallback(err, deadline, &cancel)?;
+                        super::PastedImages::stage(png.as_slice(), ".png", own)
+                            .map_err(PasteImageError::from)
+                    });
+                    Progress::done(result, deadline)
+                } else {
+                    let result = images.and_then(super::encode_inline_images);
+                    #[cfg(target_os = "linux")]
+                    let result = result.or_else(|err| {
+                        let png = super::try_wsl_clipboard_fallback(err, deadline, &cancel)?;
+                        super::inline_png(&png).map(|url| vec![url])
+                    });
+                    match result {
+                        Ok(urls) if Instant::now() < deadline => Progress::Inline(urls),
+                        Ok(_) => Progress::Done(Err(PasteImageError::TimedOut)),
+                        Err(error) => Progress::Done(Err(error)),
                     }
-                    sender
-                        .send(Progress::Writing(path))
-                        .map_err(std::io::Error::other)
                 };
-                let result = super::read_clipboard_images(active)
-                    .and_then(|images| super::stage_images(images, own));
-                #[cfg(target_os = "linux")]
-                let result = result.or_else(|err| {
-                    let png = super::try_wsl_clipboard_fallback(err, deadline, &cancel)?;
-                    PastedImages::stage(png.as_slice(), ".png", own).map_err(PasteImageError::from)
-                });
                 drop(running);
-                if sender.send(Progress::done(result, deadline)).is_ok() {
+                if !cancel.is_cancelled() && sender.send(progress).is_ok() {
                     frames.schedule_frame();
                 }
             })?;
@@ -118,16 +139,17 @@ impl ImageJob {
     pub(crate) fn poll(
         &mut self,
         frames: &FrameRequester,
-    ) -> Option<Result<Vec<TempPath>, PasteImageError>> {
+    ) -> Option<Result<PastedImageBatch, PasteImageError>> {
         if Instant::now() >= self.deadline {
             return Some(Err(PasteImageError::TimedOut));
         }
         frames.schedule_frame_in(self.deadline.saturating_duration_since(Instant::now()));
         loop {
             match self.response.try_recv() {
+                Ok(Progress::Inline(urls)) => return Some(Ok(PastedImageBatch::Inline(urls))),
                 Ok(Progress::Writing(path)) => self.files.push(path),
                 Ok(Progress::Done(Ok(()))) => {
-                    return Some(Ok(std::mem::take(&mut self.files)));
+                    return Some(Ok(PastedImageBatch::Files(std::mem::take(&mut self.files))));
                 }
                 Ok(Progress::Done(Err(err))) => return Some(Err(err)),
                 Err(mpsc::TryRecvError::Empty) => return None,

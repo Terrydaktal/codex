@@ -38,8 +38,10 @@ impl App {
                     self.chat_widget
                         .add_info_message("Clipboard busy; try again".into(), /*hint*/ None);
                 } else if crate::terminal_capabilities::needs_image_paste_worker() {
-                    self.chat_widget
-                        .start_image_paste(context, |frames| tui.clipboard.images.start(frames));
+                    let stage_files = self.chat_widget.dot_room.is_some();
+                    self.chat_widget.start_image_paste(context, |frames| {
+                        tui.clipboard.images.start(frames, stage_files)
+                    });
                 } else {
                     match self.chat_widget.paste_image(context, text_fallback) {
                         Ok(()) => {}

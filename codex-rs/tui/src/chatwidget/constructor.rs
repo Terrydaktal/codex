@@ -273,6 +273,8 @@ impl ChatWidget {
             pending_clipboard: None,
             pending_image_paste: None,
             suppress_image_paste_until: Instant::now(),
+            #[cfg(test)]
+            clipboard_image_paster: None,
             copy_last_response_binding,
             running_commands: HashMap::new(),
             collab_agent_metadata: Arc::default(),

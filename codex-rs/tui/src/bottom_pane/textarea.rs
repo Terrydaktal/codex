@@ -2618,6 +2618,10 @@ impl TextArea {
 }
 
 #[cfg(test)]
+#[path = "textarea/image_label_tests.rs"]
+mod image_label_tests;
+
+#[cfg(test)]
 mod tests {
     use super::*;
     use crate::key_hint;

@@ -484,13 +484,30 @@ impl ChatWidget {
         if !self.can_attach_clipboard_image(context) {
             return Ok(());
         }
-        let mut files = Vec::new();
-        crate::clipboard_paste::stage_images(images, |path| {
-            files.push(path);
-            Ok(())
-        })?;
-        let paths = self.app_event_tx.pasted_images.register_clipboard(files);
-        self.attach_images(paths, context);
+        let urls = crate::clipboard_paste::encode_inline_images(images)?;
+        self.check_inline_clipboard_budget(&urls)?;
+        if context == ClipboardPasteContext::DraftHandoff {
+            self.bottom_pane.settle_before_handoff_image();
+        }
+        for url in urls {
+            self.bottom_pane.attach_clipboard_image(url);
+        }
+        self.refresh_startup_recovery();
+        self.request_redraw();
+        Ok(())
+    }
+
+    pub(super) fn check_inline_clipboard_budget(&self, urls: &[String]) -> Result<(), PasteImageError> {
+        let used = self.bottom_pane.remote_image_urls().iter()
+            .chain(urls)
+            .filter(|url| url.starts_with("data:image/"))
+            .map(String::len)
+            .sum::<usize>();
+        if used > crate::clipboard_paste::MAX_CLIPBOARD_IMAGE_DATA_URL_BYTES {
+            return Err(PasteImageError::EncodeFailed(
+                "clipboard images exceed the 32 MiB transport limit".into(),
+            ));
+        }
         Ok(())
     }
 
