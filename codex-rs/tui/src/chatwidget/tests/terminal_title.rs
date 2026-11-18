@@ -50,6 +50,41 @@ async fn daybreak_status_surfaces_follow_the_model_and_thread_preference() {
 }
 
 #[tokio::test]
+async fn configured_terminal_title_preserves_dynamic_text_and_disabled_titles() {
+    let (mut chat, _rx, _op_rx) = make_chatwidget_manual(/*model_override*/ None).await;
+    chat.local_settings.tui.terminal_title = Some(vec![
+        "app-name".into(),
+        "thread-title".into(),
+        "status".into(),
+    ]);
+    chat.thread_name = Some("codex project - Terminal".into());
+    chat.refresh_terminal_title();
+    assert_eq!(
+        chat.last_terminal_title.as_deref(),
+        Some("codex - codex project - Terminal - Ready")
+    );
+    let mut titles = vec![chat.last_terminal_title.clone().unwrap()];
+    chat.thread_name = Some("Changed thread".into());
+    chat.refresh_terminal_title();
+    let changed = chat.last_terminal_title.clone();
+    chat.refresh_terminal_title();
+    assert_eq!(chat.last_terminal_title, changed);
+    titles.push(changed.unwrap());
+    chat.local_settings.tui.terminal_title = Some(vec!["thread-title".into()]);
+    chat.refresh_terminal_title();
+    assert_eq!(chat.last_terminal_title.as_deref(), Some("Changed thread"));
+    titles.push(chat.last_terminal_title.clone().unwrap());
+    chat.local_settings.tui.terminal_title = Some(Vec::new());
+    chat.refresh_terminal_title();
+    assert_eq!(chat.last_terminal_title, None);
+    insta::assert_snapshot!(titles.join("\n"), @r"
+    codex - codex project - Terminal - Ready
+    codex - Changed thread - Ready
+    Changed thread
+    ");
+}
+
+#[tokio::test]
 async fn terminal_title_uses_hyphens_and_keeps_activity_next_to_the_directory() {
     let (mut chat, _rx, _op_rx) = make_chatwidget_manual(/*model_override*/ None).await;
     chat.local_settings.tui.terminal_title = Some(

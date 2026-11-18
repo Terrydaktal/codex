@@ -114,48 +114,17 @@ Preserve the new/resume/fork policy tests in `daemon_startup_tests.rs`, the real
 PTY/socket checks in `tests/suite/daemon_compatibility.rs`, and the explicit
 remote reconnect test in `tests/suite/reconnect.rs` when porting this patch.
 
-## Outdated running-binary titles (Linux)
+## Terminal titles
 
-The TUI reads the running native executable's GNU ELF build ID through
-`/proc/self/exe` once at startup. It compares that ID with the launch target's
-ID, not its version, Git revision, inode or timestamps. File metadata is only
-a cache key. Bounded reads of ELF program headers avoid reading the entire
-binary or loading/executing a candidate.
+Codex emits ordinary OSC titles using the configured project, thread, status
+and activity segments. The `app-name` segment is plain `codex`; an omitted
+segment stays omitted, and `tui.terminal_title = []` disables title output.
+Keep title animation, sanitization and reconnect behavior intact when porting.
 
-The default launcher is the original invocation path (`argv[0]`, with PATH
-lookup for a bare command). Keep that path unresolved: resolving it once at
-startup would miss later symlink retargeting. Directory-link indirections and
-static shell `exec TARGET "$@"` wrappers are followed on each background check.
-The captured working directory anchors relative paths even after thread switches.
-
-Wrappers that obscure the native invocation path can export
-`CODEX_LAUNCHER_PATH=/unresolved/path/to/launcher`. Arbitrary shell, Python and
-JavaScript programs cannot be inferred safely. For those, the launcher can also
-export `CODEX_LAUNCHER_EXECUTABLE=/unresolved/path/to/native/codex` as its explicit
-native-target contract. No wrapper or candidate is executed by the monitor.
-Without a readable, identifiable native target the result is unknown; it never
-clears an established stale marker.
-
-Filesystem events are filtered to launcher/target paths and their symlink
-components, debounced for one second, with a 30-second fallback. Identity reads
-run on blocking workers, never on redraws, keystrokes or output callbacks.
-Only changed known identities notify the title renderer. Restoring the running
-build clears the marker. The monitor is window-owned and stops on TUI exit.
-
-The renderer strikes only the semantic `app-name` segment, using U+0336 (plain
-Unicode), and appends that label while stale if it was omitted. It respects
-`tui.terminal_title = []`. Other project/thread/status text and XFCE's separate
-Terminal label are untouched. tmux can forward this OSC title with `set-titles`
-enabled; neither terminal replacement nor a changed symlink updates the running
-Codex binary inside tmux.
-
-Keep these reviewable layers together when porting: `running_build/elf.rs` and
-`launcher.rs` (identity/resolution), `monitor.rs` and `watch.rs` (background
-lifecycle), and the small window/status-surface hooks (title rendering).
-Regression coverage lives in `running_build_tests.rs`,
-`chatwidget/tests/terminal_title.rs`, `app/tests/active_reconnect_tests.rs`, and
-the private tmux test in `tests/suite/running_build.rs`. No SQLite, history, clipboard, or model behavior
-is changed by this feature.
+XFCE Terminal owns outdated-application detection and title strikethrough.
+Do not reintroduce a Codex build monitor or stale-title decoration. Version
+and build-ID reporting remain independent of title rendering, and replacing
+the terminal viewer does not restart Codex inside tmux.
 
 ## GNU/Linux allocator retention
 

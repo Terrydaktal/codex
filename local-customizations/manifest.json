@@ -47,13 +47,6 @@
     "codex-rs/tui/src/chatwidget/snapshots/codex_tui__chatwidget__tests__clipboard_image_selected_with_local_image.snap",
     "codex-rs/tui/src/clipboard_paste_image_tests.rs",
     "codex-rs/tui/src/bottom_pane/snapshots/codex_tui__bottom_pane__chat_composer__tests__per_window_default_status.snap",
-    "codex-rs/tui/src/running_build.rs",
-    "codex-rs/tui/src/running_build/elf.rs",
-    "codex-rs/tui/src/running_build/launcher.rs",
-    "codex-rs/tui/src/running_build/monitor.rs",
-    "codex-rs/tui/src/running_build/watch.rs",
-    "codex-rs/tui/src/running_build_tests.rs",
-    "codex-rs/tui/tests/suite/running_build.rs",
     "codex-rs/cli/src/memory_allocator.rs",
     "codex-rs/cli/src/memory_allocator_tests.rs",
     "codex-rs/cli/tests/memory_allocator.rs",
@@ -123,17 +116,15 @@
       ]
     },
     {
-      "id": "running-native-build-title",
+      "id": "configured-terminal-titles",
       "owner": "codex-tui",
-      "contract": "On Linux, background GNU build-ID checks of unresolved launch indirection mark only the Codex title label, preserve unknown/stale state, and clear on restoration without restarting or interfering with tmux.",
+      "contract": "Emit configured OSC titles with a plain codex app-name segment, preserving dynamic thread/status text, title animation, disabled-title configuration and reconnect behavior. XFCE Terminal, not Codex, owns outdated-application detection and title strikethrough.",
       "tests": [
-        "build_identity_tracks_replacement_retargeting_restoration_and_unknown_candidates",
-        "directory_symlinks_and_bare_launcher_path_precedence_are_rechecked",
-        "static_wrappers_and_explicit_native_targets_are_read_without_execution",
-        "monitor_debounces_retargets_retains_unknown_and_clears_on_restoration",
-        "periodic_check_covers_missing_watch_directories",
-        "outdated_running_build_title_preserves_dynamic_text_and_disabled_titles",
-        "tmux_forwards_outdated_and_restored_codex_titles_without_restarting_codex",
+        "configured_terminal_title_preserves_dynamic_text_and_disabled_titles",
+        "terminal_title_uses_hyphens_and_keeps_activity_next_to_the_directory",
+        "terminal_title_action_required_blinks_when_animations_are_enabled",
+        "terminal_title_activity_indicators_do_not_animate_when_animations_are_disabled",
+        "writes_osc_title_with_bel_terminator",
         "reconnect_restores_history_permissions_and_keeps_old_input_paused"
       ]
     },
