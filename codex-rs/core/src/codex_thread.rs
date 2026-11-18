@@ -938,6 +938,15 @@ impl CodexThread {
         self.session.set_thread_memory_mode(mode).await
     }
 
+    /// Recall only an identified user message still buffered in the expected turn.
+    /// Once consumption has begun, this returns false without changing history or work.
+    pub async fn recall_pending_user_input(&self, expected_turn_id: &str, client_id: &str) -> bool {
+        self.session
+            .input_queue
+            .recall_user_input(&self.session.active_turn, expected_turn_id, client_id)
+            .await
+    }
+
     /// Injects model-visible items into the currently active turn.
     ///
     /// This is the thread-level bridge to `Session::inject_if_running` for

@@ -208,6 +208,7 @@ pub(crate) struct ThreadInputState {
     pub(super) safety_buffering_prompt: Option<UserMessage>,
     pub(super) safety_buffering_source: UserMessageSource,
     pub(crate) pending_steers: VecDeque<PendingSteer>,
+    pub(super) recall_in_flight: Option<String>,
     pub(super) rejected_steers_queue: VecDeque<UserMessage>,
     pub(super) rejected_steer_sources: VecDeque<UserMessageSource>,
     pub(super) rejected_steer_history_records: VecDeque<UserMessageHistoryRecord>,

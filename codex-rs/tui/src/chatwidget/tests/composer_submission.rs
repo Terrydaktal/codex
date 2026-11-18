@@ -2952,6 +2952,7 @@ async fn restore_thread_input_state_applies_running_state_policy() {
             history_record: pending_history.clone(),
             ..pending_steer("submitted to the interrupted turn")
         }]),
+        recall_in_flight: None,
         rejected_steers_queue: VecDeque::new(),
         rejected_steer_sources: VecDeque::new(),
         rejected_steer_history_records: VecDeque::new(),

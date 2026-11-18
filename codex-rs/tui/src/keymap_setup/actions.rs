@@ -155,7 +155,7 @@ define_keymap_actions! {
         increase_reasoning_effort => "Increase reasoning effort.",
         previous_permission_mode => "Switch to the previous available permission mode.",
         next_permission_mode => "Switch to the next available permission mode.",
-        edit_queued_message => "Move forward through questions, then edit the last queued message.",
+        edit_queued_message => "Move forward through questions, then edit the last queued or pending message.",
         prompt_stack_back => "Move back through questions toward the composer.",
         skip_question => "Skip the focused question.",
         toggle_voice => "Start or stop a voice conversation.",

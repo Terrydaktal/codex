@@ -1,0 +1,22 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "description": "Remove a client-identified steer only while it is still pending in this turn.",
+  "properties": {
+    "clientUserMessageId": {
+      "type": "string"
+    },
+    "expectedTurnId": {
+      "type": "string"
+    },
+    "threadId": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "clientUserMessageId",
+    "expectedTurnId",
+    "threadId"
+  ],
+  "title": "TurnRecallInputParams",
+  "type": "object"
+}

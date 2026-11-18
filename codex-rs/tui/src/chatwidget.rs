@@ -291,6 +291,7 @@ mod reconnect;
 use self::input_queue::InputQueueState;
 mod image_submission;
 mod input_flow;
+mod input_recall;
 mod input_receipts;
 mod input_restore;
 mod input_submission;

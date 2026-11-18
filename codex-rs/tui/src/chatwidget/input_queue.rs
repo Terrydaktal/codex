@@ -49,6 +49,8 @@ pub(super) struct InputQueueState {
     pub(super) rejected_steer_history_records: VecDeque<UserMessageHistoryRecord>,
     /// Steers already submitted to core but not yet committed into history.
     pub(super) pending_steers: VecDeque<PendingSteer>,
+    /// Only one server-confirmed recall is in flight for this composer.
+    pub(super) recall_in_flight: Option<String>,
     /// When set, the next interrupt should resubmit all pending steers as one
     /// fresh user turn instead of restoring them into the composer.
     pub(super) submit_pending_steers_after_interrupt: bool,
@@ -127,6 +129,12 @@ impl InputQueueState {
             .any(QueuedUserMessage::is_unconfirmed)
     }
 
+    pub(super) fn has_pending_prompt(&self) -> bool {
+        self.pending_steers
+            .iter()
+            .any(|steer| steer.source == UserMessageSource::Prompt)
+    }
+
     pub(super) fn has_queued_follow_up_messages(&self) -> bool {
         !self.rejected_steers_queue.is_empty() || !self.queued_user_messages.is_empty()
     }
@@ -145,6 +153,7 @@ impl InputQueueState {
         self.rejected_steer_sources.clear();
         self.rejected_steer_history_records.clear();
         self.pending_steers.clear();
+        self.recall_in_flight = None;
         self.submit_pending_steers_after_interrupt = false;
         self.rate_limit_recovery_pending = false;
     }

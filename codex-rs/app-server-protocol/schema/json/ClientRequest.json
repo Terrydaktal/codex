@@ -6363,6 +6363,26 @@
         }
       ]
     },
+    "TurnRecallInputParams": {
+      "description": "Remove a client-identified steer only while it is still pending in this turn.",
+      "properties": {
+        "clientUserMessageId": {
+          "type": "string"
+        },
+        "expectedTurnId": {
+          "type": "string"
+        },
+        "threadId": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "clientUserMessageId",
+        "expectedTurnId",
+        "threadId"
+      ],
+      "type": "object"
+    },
     "TurnStartParams": {
       "properties": {
         "approvalPolicy": {
@@ -8396,6 +8416,30 @@
         "params"
       ],
       "title": "Turn/steerRequest",
+      "type": "object"
+    },
+    {
+      "properties": {
+        "id": {
+          "$ref": "#/definitions/RequestId"
+        },
+        "method": {
+          "enum": [
+            "turn/recallInput"
+          ],
+          "title": "Turn/recallInputRequestMethod",
+          "type": "string"
+        },
+        "params": {
+          "$ref": "#/definitions/TurnRecallInputParams"
+        }
+      },
+      "required": [
+        "id",
+        "method",
+        "params"
+      ],
+      "title": "Turn/recallInputRequest",
       "type": "object"
     },
     {

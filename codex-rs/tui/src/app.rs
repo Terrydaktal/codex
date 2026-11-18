@@ -244,6 +244,7 @@ mod file_change_approvals;
 mod history_pagination;
 mod history_ui;
 mod input;
+mod input_recall;
 mod link_hover;
 mod loaded_threads;
 mod managed_worktree_creation;

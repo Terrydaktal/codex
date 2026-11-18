@@ -190,6 +190,7 @@ impl App {
                     | AppEvent::AgentsOverviewThreadsLoaded { .. }
                     | AppEvent::AgentsOverviewUsageLoaded { .. }
                     | AppEvent::AppendMessageHistoryEntry { .. }
+                    | AppEvent::PendingInputRecalled { .. }
                     | AppEvent::BeginInitialHistoryReplayBuffer
                     | AppEvent::BeginThreadSwitchHistoryReplayBuffer
                     | AppEvent::EndInitialHistoryReplayBuffer
@@ -539,6 +540,12 @@ impl App {
                         )),
                     }
                 }
+            }
+            AppEvent::RecallPendingInput { thread_id, turn_id, client_id } => {
+                self.recall_pending_input(app_server, thread_id, turn_id, client_id);
+            }
+            AppEvent::PendingInputRecalled { thread_id, client_id, result } => {
+                self.finish_pending_input_recall(thread_id, client_id, result).await;
             }
             AppEvent::StartupThreadStarted { result, cloud_environment, .. } => {
                 let thread_id = result.as_ref().ok().map(|started| started.session.thread_id);

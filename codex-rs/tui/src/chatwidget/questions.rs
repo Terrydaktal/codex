@@ -225,6 +225,13 @@ impl ChatWidget {
                 self.request_redraw();
                 return true;
             }
+            if expanded && forward && self.recall_pending_input() {
+                if let Some(questions) = &mut self.bottom_pane.questions {
+                    questions.set_expanded(/*expanded*/ false);
+                }
+                self.request_redraw();
+                return true;
+            }
             return expanded;
         }
         if !expanded {

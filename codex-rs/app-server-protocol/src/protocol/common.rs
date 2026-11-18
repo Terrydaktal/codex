@@ -1187,6 +1187,11 @@ client_request_definitions! {
         serialization: thread_id(params.thread_id),
         response: v2::TurnSteerResponse,
     },
+    TurnRecallInput => "turn/recallInput" {
+        params: v2::TurnRecallInputParams,
+        serialization: thread_id(params.thread_id),
+        response: v2::TurnRecallInputResponse,
+    },
     TurnInterrupt => "turn/interrupt" {
         params: v2::TurnInterruptParams,
         serialization: thread_id(params.thread_id),

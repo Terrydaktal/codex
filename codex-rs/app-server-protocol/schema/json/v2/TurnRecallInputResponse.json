@@ -1,0 +1,14 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "properties": {
+    "recalled": {
+      "description": "False means the message was not pending; no committed input is undone.",
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "recalled"
+  ],
+  "title": "TurnRecallInputResponse",
+  "type": "object"
+}

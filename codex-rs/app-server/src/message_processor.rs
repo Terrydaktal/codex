@@ -1919,6 +1919,11 @@ impl MessageProcessor {
             ClientRequest::TurnSteer { params, .. } => {
                 self.turn_processor.turn_steer(&request_id, params).await
             }
+            ClientRequest::TurnRecallInput { params, .. } => {
+                self.turn_processor
+                    .turn_recall_input(&request_id, params)
+                    .await
+            }
             ClientRequest::TurnSettingsUpdate { params, .. } => {
                 self.turn_processor
                     .turn_settings_update(&request_id, params)

@@ -1772,6 +1772,30 @@
             },
             "method": {
               "enum": [
+                "turn/recallInput"
+              ],
+              "title": "Turn/recallInputRequestMethod",
+              "type": "string"
+            },
+            "params": {
+              "$ref": "#/definitions/v2/TurnRecallInputParams"
+            }
+          },
+          "required": [
+            "id",
+            "method",
+            "params"
+          ],
+          "title": "Turn/recallInputRequest",
+          "type": "object"
+        },
+        {
+          "properties": {
+            "id": {
+              "$ref": "#/definitions/v2/RequestId"
+            },
+            "method": {
+              "enum": [
                 "turn/interrupt"
               ],
               "title": "Turn/interruptRequestMethod",
@@ -29089,6 +29113,42 @@
           "turnId"
         ],
         "title": "TurnPlanUpdatedNotification",
+        "type": "object"
+      },
+      "TurnRecallInputParams": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "description": "Remove a client-identified steer only while it is still pending in this turn.",
+        "properties": {
+          "clientUserMessageId": {
+            "type": "string"
+          },
+          "expectedTurnId": {
+            "type": "string"
+          },
+          "threadId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "clientUserMessageId",
+          "expectedTurnId",
+          "threadId"
+        ],
+        "title": "TurnRecallInputParams",
+        "type": "object"
+      },
+      "TurnRecallInputResponse": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "properties": {
+          "recalled": {
+            "description": "False means the message was not pending; no committed input is undone.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "recalled"
+        ],
+        "title": "TurnRecallInputResponse",
         "type": "object"
       },
       "TurnStartParams": {

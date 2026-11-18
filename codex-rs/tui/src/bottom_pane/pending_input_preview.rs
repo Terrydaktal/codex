@@ -171,13 +171,21 @@ impl PendingInputPreview {
             }
         }
 
-        if !self.queued_messages.is_empty()
+        if (!self.queued_messages.is_empty()
+            || !self.pending_steers.is_empty()
+            || !self.rejected_steers.is_empty())
             && !has_questions
             && let Some(edit_binding) = self.edit_binding
         {
             let mut hint = Line::from("    ");
             hint.spans.extend(edit_binding.spans());
-            hint.spans.push(" edit last queued message".dim());
+            hint.spans.push(
+                if self.queued_messages.is_empty() && self.rejected_steers.is_empty() {
+                    " recall pending message".dim()
+                } else {
+                    " edit last queued message".dim()
+                },
+            );
             lines.push(HyperlinkLine::new(hint));
         }
 

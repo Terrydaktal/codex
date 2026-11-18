@@ -3,7 +3,7 @@ source: tui/src/bottom_pane/pending_input_preview.rs
 expression: "format!(\"{buf:?}\")"
 ---
 Buffer {
-    area: Rect { x: 0, y: 0, width: 48, height: 6 },
+    area: Rect { x: 0, y: 0, width: 48, height: 7 },
     content: [
         "• Messages to be submitted after next tool call ",
         "  (press esc to interrupt and send immediately) ",
@@ -11,6 +11,7 @@ Buffer {
         "    Second line                                 ",
         "    Third line                                  ",
         "    …                                           ",
+        "    shift+← recall pending message              ",
     ],
     styles: [
         x: 0, y: 0, fg: Reset, bg: Reset, underline: Reset, modifier: DIM,
@@ -27,5 +28,8 @@ Buffer {
         x: 14, y: 4, fg: Reset, bg: Reset, underline: Reset, modifier: NONE,
         x: 0, y: 5, fg: Reset, bg: Reset, underline: Reset, modifier: DIM,
         x: 5, y: 5, fg: Reset, bg: Reset, underline: Reset, modifier: NONE,
+        x: 4, y: 6, fg: Reset, bg: Reset, underline: Reset, modifier: BOLD,
+        x: 11, y: 6, fg: Reset, bg: Reset, underline: Reset, modifier: DIM,
+        x: 34, y: 6, fg: Reset, bg: Reset, underline: Reset, modifier: NONE,
     ]
 }

@@ -7180,6 +7180,25 @@ class TurnPlanStepStatus(Enum):
     completed = "completed"
 
 
+class TurnRecallInputParams(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    client_user_message_id: Annotated[str, Field(alias="clientUserMessageId")]
+    expected_turn_id: Annotated[str, Field(alias="expectedTurnId")]
+    thread_id: Annotated[str, Field(alias="threadId")]
+
+
+class TurnRecallInputResponse(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    recalled: Annotated[
+        bool,
+        Field(description="False means the message was not pending; no committed input is undone."),
+    ]
+
+
 class TurnStatus(Enum):
     completed = "completed"
     interrupted = "interrupted"
@@ -8264,6 +8283,15 @@ class PluginUninstallRequest(BaseModel):
     id: RequestId
     method: Annotated[Literal["plugin/uninstall"], Field(title="Plugin/uninstallRequestMethod")]
     params: PluginUninstallParams
+
+
+class TurnRecallInputRequest(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    id: RequestId
+    method: Annotated[Literal["turn/recallInput"], Field(title="Turn/recallInputRequestMethod")]
+    params: TurnRecallInputParams
 
 
 class TurnInterruptRequest(BaseModel):
@@ -14516,6 +14544,7 @@ class ClientRequest(
         | PluginUninstallRequest
         | TurnStartRequest
         | TurnSteerRequest
+        | TurnRecallInputRequest
         | TurnInterruptRequest
         | ReviewStartRequest
         | ModelListRequest
@@ -14629,6 +14658,7 @@ class ClientRequest(
         | PluginUninstallRequest
         | TurnStartRequest
         | TurnSteerRequest
+        | TurnRecallInputRequest
         | TurnInterruptRequest
         | ReviewStartRequest
         | ModelListRequest

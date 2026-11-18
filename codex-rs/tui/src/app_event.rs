@@ -685,6 +685,18 @@ pub(crate) enum AppEvent {
         text: String,
     },
 
+    /// Recall a pending Enter message without interrupting its running turn.
+    RecallPendingInput {
+        thread_id: ThreadId,
+        turn_id: String,
+        client_id: String,
+    },
+    PendingInputRecalled {
+        thread_id: ThreadId,
+        client_id: String,
+        result: Result<bool, String>,
+    },
+
     /// Persist a branch discovered from an App git-action directive into thread metadata.
     SyncThreadGitBranch {
         thread_id: ThreadId,

@@ -498,7 +498,8 @@ impl ChatWidget {
         if self.input_queue.recovered_answers && !self.has_queued_question_answer() {
             self.input_queue.recovered_answers = false;
         }
-        let has_queued = self.has_queued_follow_up_messages();
+        let has_queued =
+            self.has_queued_follow_up_messages() || self.input_queue.has_pending_prompt();
         if let Some(questions) = &mut self.bottom_pane.questions {
             questions.has_queued_messages = has_queued;
         }

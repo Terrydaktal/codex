@@ -875,7 +875,7 @@ impl ChatWidget {
         }
     }
 
-    fn composer_state_from_user_message(
+    pub(super) fn composer_state_from_user_message(
         user_message: UserMessage,
         pending_pastes: Vec<(String, String)>,
     ) -> ThreadComposerState {
@@ -931,6 +931,7 @@ impl ChatWidget {
             safety_buffering_prompt: prompt,
             safety_buffering_source: self.safety_buffering_source,
             pending_steers: queue.pending_steers,
+            recall_in_flight: self.input_queue.recall_in_flight.clone(),
             rejected_steers_queue: queue.rejected_steers_queue,
             rejected_steer_sources: queue.rejected_steer_sources,
             rejected_steer_history_records: queue.rejected_steer_history_records,
@@ -1016,6 +1017,7 @@ impl ChatWidget {
             self.refresh_model_dependent_surfaces();
             self.restore_composer_state(input_state.composer.unwrap_or_default());
             let pending_steers = input_state.pending_steers;
+            self.input_queue.recall_in_flight = input_state.recall_in_flight;
             let mut queued_user_messages = input_state.queued_user_messages;
             for message in &mut queued_user_messages {
                 if let MessageDelivery::AwaitingDispatch(receipt) = &message.delivery {
@@ -1035,6 +1037,12 @@ impl ChatWidget {
             } else {
                 self.input_queue.pending_steers.clear();
                 for pending in pending_steers.into_iter().rev() {
+                    if self.input_queue.recall_in_flight.as_deref()
+                        == Some(pending.client_id.as_str())
+                    {
+                        self.input_queue.pending_steers.push_front(pending);
+                        continue;
+                    }
                     queued_user_messages.push_front(QueuedUserMessage {
                         source: pending.source,
                         delivery: if pending.retry_on_interrupt

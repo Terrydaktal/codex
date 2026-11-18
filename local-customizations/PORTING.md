@@ -215,6 +215,23 @@ separate “More reasoning” submenu. Advanced choices still route through the
 advanced-reasoning action so warnings, plan-mode scope, and persistence remain
 unchanged.
 
+## Pending Enter message recall
+
+Shift+Left (the configurable `chat.edit_queued_message` action) first edits the
+existing local Tab queue, then recalls the newest pending Enter prompt. The
+`turn/recallInput` request identifies the thread, expected active turn and client
+message ID. Its queue removal shares the consumption lock, so a successful
+response guarantees that input was not taken by the task. A failed recall cannot
+undo history, interrupt tools, or submit a replacement prompt.
+
+Keep the asynchronous TUI confirmation path and preserve text, images and any
+existing draft. A confirmation after thread navigation belongs to that thread's
+saved input state. Keep pending input locally until confirmation; connection
+failure must not pretend it was unsent. Question answers retain their existing
+navigation and submission behavior. Regression tests live in
+`chatwidget/tests/input_recall_tests.rs` and the app-server
+`tests/suite/v2/turn_input_recall.rs` public API test.
+
 ## Clipboard image paste
 
 Ctrl+V, Ctrl+Shift+V, and Ctrl+Alt+V first probe the clipboard for an image and
