@@ -1,0 +1,175 @@
+{
+  "schema_version": 2,
+  "basis": "Manually classified completed full-stack reconstructions from retained local reflogs and commit objects, not a count of non-fast-forward pushes. Initial historical seeds are incomplete lifetime evidence.",
+  "unknown_updates": [],
+  "confirmed_updates": [
+    {
+      "old": "d3260d291c91ccce0e44117c4499a7b847e60608",
+      "new": "68429343bc449521d34d89adc950a4102a621561",
+      "timestamp": 1792691005,
+      "ref": "refs/remotes/origin/main",
+      "remote": "https://github.com/Terrydaktal/codex.git"
+    }
+  ],
+  "fork_remotes": {
+    "origin": "https://github.com/Terrydaktal/codex.git"
+  },
+  "initial_history_rewrites": 4,
+  "initial_rebases": 4,
+  "events": [],
+  "format": "UPSTREAM-forkREBASES.HISTORY_REWRITES.COMMITS-BUILD",
+  "historical_rebase_count_is_complete": false,
+  "rebase_count_basis": "Four evidenced transitions across five customized upstream versions, checked against archived HEAD logs and customization manifests. These are upstream ports, not four proven literal git rebase invocations; completeness is unknown.",
+  "rebase_evidence": [
+    {
+      "upstream_version": "0.144.4",
+      "base_commit": "8c68d4c87dc54d38861f5114e920c3de2efa5876",
+      "evidence": "archives/retired-source/codex-v0.144.4/codex-rs/Cargo.toml and .git/logs/HEAD"
+    },
+    {
+      "upstream_version": "0.147.0",
+      "base_commit": "be6e8eac029b183056b7e4402879f15d2c85f61b",
+      "evidence": "archives/codex-v0.147.0-source-2026-10-10T16-01-05Z.tar.zst: local-customizations/manifest.json"
+    },
+    {
+      "upstream_version": "0.153.3",
+      "base_commit": "b1a547b1f73ce86205d9222ac19cff334b3b7a2e",
+      "evidence": "archives/codex-v0.153.3-source-2026-10-10T16-01-05Z.tar.zst: local-customizations/manifest.json"
+    },
+    {
+      "upstream_version": "0.156.1",
+      "base_commit": "b412ff32c417f855c2b2d1581b77058eed87c84b",
+      "evidence": "archives/codex-v0.156.1-custom-source-2026-10-10T16-01-05Z.tar.zst: local-customizations/manifest.json"
+    },
+    {
+      "upstream_version": "0.159.1",
+      "base_commit": "8e68a98ef03cdde76d2e6800791ebdf1b3b95b24",
+      "evidence": "local-customizations/manifest.json and archives/current-port-2026-10-10/bundle.json"
+    }
+  ],
+  "history_rewrite_count_is_complete": false,
+  "history_rewrite_evidence": [
+    {
+      "old": "cbd14ef5fae5e9a2a4b75159c652c329a005e1d2",
+      "new": "e3ac75f3baf51ef20224c1eebd9bb5529e16b759",
+      "timestamp": 1790785601,
+      "utc": "2026-09-30T16:26:41+00:00",
+      "message": "split customizations into feature commits",
+      "old_fork_count": 12,
+      "new_fork_count": 12,
+      "first_fork_changed": true,
+      "common_ancestor": "8e68a98ef03cdde76d2e6800791ebdf1b3b95b24",
+      "evidence": "retained HEAD/main reflogs and surviving old/new commit objects",
+      "counted_in": "initial_history_rewrites"
+    },
+    {
+      "old": "ec8cf979ef4471a1c92f939cd9184a28ad8fec59",
+      "new": "f112ed1e16756d1dcb4d434653bb9bbc65c38e42",
+      "timestamp": 1790786202,
+      "utc": "2026-09-30T16:36:42+00:00",
+      "message": "split customizations into feature commits",
+      "old_fork_count": 15,
+      "new_fork_count": 15,
+      "first_fork_changed": true,
+      "common_ancestor": "8e68a98ef03cdde76d2e6800791ebdf1b3b95b24",
+      "evidence": "retained HEAD/main reflogs and surviving old/new commit objects",
+      "counted_in": "initial_history_rewrites"
+    },
+    {
+      "old": "c56c3ebb8d64cc459dd1e04636a6efd6364ad8ca",
+      "new": "d3260d291c91ccce0e44117c4499a7b847e60608",
+      "timestamp": 1790862763,
+      "utc": "2026-10-01T13:52:43+00:00",
+      "message": "Rewrite custom commit messages with plain-English problems, before/after behavior and results",
+      "old_fork_count": 18,
+      "new_fork_count": 18,
+      "first_fork_changed": true,
+      "common_ancestor": "8e68a98ef03cdde76d2e6800791ebdf1b3b95b24",
+      "evidence": "retained HEAD/main reflogs and surviving old/new commit objects",
+      "counted_in": "initial_history_rewrites"
+    },
+    {
+      "old": "78e0d460f4d4e951fde5f1e9d3ef0cd779d25057",
+      "new": "e3c9137dc772149d397e3b38fb2cab2ddb738dee",
+      "timestamp": 1792683124,
+      "utc": "2026-10-22T15:32:04+00:00",
+      "message": "Reorganize local feature history into an auditable patch stack",
+      "old_fork_count": 20,
+      "new_fork_count": 22,
+      "first_fork_changed": true,
+      "common_ancestor": "8e68a98ef03cdde76d2e6800791ebdf1b3b95b24",
+      "evidence": "retained HEAD/main reflogs and surviving old/new commit objects",
+      "counted_in": "initial_history_rewrites"
+    }
+  ],
+  "excluded_rewrite_observations": [
+    {
+      "old": "026debff5f3767befa3478a7d5efb2afdd5a8aed",
+      "new": "665b45a7e1948407b5dd5beb7db0e5410c135836",
+      "reason": "Suffix-only rewrite; earlier fork commits were retained.",
+      "evidence": "retained HEAD/main reflogs and surviving commit ancestry"
+    },
+    {
+      "old": "5241aa3964043bda7357f89c0b0815c33146e021",
+      "new": "97213b74a7d8de380604a32584301530327dec6d",
+      "reason": "Suffix-only rewrite; earlier fork commits were retained.",
+      "evidence": "retained HEAD/main reflogs and surviving commit ancestry"
+    },
+    {
+      "old": "97213b74a7d8de380604a32584301530327dec6d",
+      "new": "68429343bc449521d34d89adc950a4102a621561",
+      "reason": "Suffix-only rewrite; earlier fork commits were retained.",
+      "evidence": "retained HEAD/main reflogs and surviving commit ancestry"
+    }
+  ],
+  "upstream_port_evidence": [
+    {
+      "from_version": "0.144.4",
+      "to_version": "0.147.0",
+      "old_base": "8c68d4c87dc54d38861f5114e920c3de2efa5876",
+      "new_base": "be6e8eac029b183056b7e4402879f15d2c85f61b",
+      "evidence": "archives/codex-v0.147.0-source-2026-10-10T16-01-05Z.tar.zst: local-customizations/manifest.json"
+    },
+    {
+      "from_version": "0.147.0",
+      "to_version": "0.153.3",
+      "old_base": "be6e8eac029b183056b7e4402879f15d2c85f61b",
+      "new_base": "b1a547b1f73ce86205d9222ac19cff334b3b7a2e",
+      "evidence": "archives/codex-v0.153.3-source-2026-10-10T16-01-05Z.tar.zst: local-customizations/manifest.json"
+    },
+    {
+      "from_version": "0.153.3",
+      "to_version": "0.156.1",
+      "old_base": "b1a547b1f73ce86205d9222ac19cff334b3b7a2e",
+      "new_base": "b412ff32c417f855c2b2d1581b77058eed87c84b",
+      "evidence": "archives/codex-v0.156.1-custom-source-2026-10-10T16-01-05Z.tar.zst: local-customizations/manifest.json"
+    },
+    {
+      "from_version": "0.156.1",
+      "to_version": "0.159.1",
+      "old_base": "b412ff32c417f855c2b2d1581b77058eed87c84b",
+      "new_base": "8e68a98ef03cdde76d2e6800791ebdf1b3b95b24",
+      "evidence": "local-customizations/manifest.json and archives/current-port-2026-10-10/bundle.json"
+    }
+  ],
+  "excluded_rebase_observations": [
+    {
+      "source": "archives/codex-v0.156.1-source-2026-10-10T16-01-05Z.tar.zst",
+      "reason": "The plain source archive retained an old 0.153.3 manifest. The actual 0.156.1 Git base and separate customized archive confirm one 0.156.1 port; duplicate clones/archives do not add ports."
+    }
+  ],
+  "seed_audit": {
+    "reviewed_at": "2026-11-09T15:23:35.334310+00:00",
+    "previous_version_input": "0.159.1-fork4.1.0",
+    "corrected_version_input": "0.159.1-fork4.4.0",
+    "policies": {
+      "upstream_rebases": "Manually record a completed move or port to a different upstream base. Initial imports/clones and same-base history repairs do not count.",
+      "full_history_rewrites": "Manually record a deliberate completed reconstruction of the whole fork stack, including local reconstructions not yet pushed. A single-commit amendment or a suffix-only rewrite does not count. Replaying descendants is not by itself evidence of another reconstruction.",
+      "automatic_fields": "Derive COMMITS from the current first-parent stack after FORK-BASE; reserve BUILD per full source commit, starting at zero, under a shared lock.",
+      "automation": "No rebase/push hooks or reflog heuristics increment either manual counter. Repeated pushes and failed pushes do not count as additional reconstructions."
+    },
+    "oldest_retained_reflog": "2026-09-29T23:50:53+00:00",
+    "retained_reflog_records": 73,
+    "limits": "Expired logs, deleted repositories and unavailable past source cannot be recovered by this audit. Local reconstruction events and remote publication observations are not double counted."
+  }
+}

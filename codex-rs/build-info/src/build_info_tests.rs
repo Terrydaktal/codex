@@ -31,7 +31,7 @@ fn packaged_runtime_uses_manifest_version() {
     );
 
     assert_eq!(
-        BuildInfo::resolve(&context, BUILD_COMMIT),
+        BuildInfo::resolve(&context, BUILD_COMMIT, None),
         BuildInfo {
             version: Version::parse("1.2.3-alpha.4").expect("valid release version"),
             build_commit: BUILD_COMMIT.to_string(),
@@ -50,7 +50,7 @@ fn unpackaged_runtime_uses_build_commit() {
     );
 
     assert_eq!(
-        BuildInfo::resolve(&context, BUILD_COMMIT),
+        BuildInfo::resolve(&context, BUILD_COMMIT, None),
         BuildInfo {
             version: Version::new(0, 0, 0),
             build_commit: BUILD_COMMIT.to_string(),
@@ -77,7 +77,7 @@ fn legacy_package_without_version_uses_build_commit() {
     );
 
     assert_eq!(
-        BuildInfo::resolve(&context, BUILD_COMMIT),
+        BuildInfo::resolve(&context, BUILD_COMMIT, None),
         BuildInfo {
             version: Version::new(0, 0, 0),
             build_commit: BUILD_COMMIT.to_string(),
@@ -107,13 +107,57 @@ fn invalid_package_version_uses_build_commit() {
     );
 
     assert_eq!(
-        BuildInfo::resolve(&context, BUILD_COMMIT),
+        BuildInfo::resolve(&context, BUILD_COMMIT, None),
         BuildInfo {
             version: Version::new(0, 0, 0),
             build_commit: BUILD_COMMIT.to_string(),
             target: Some(env!("CODEX_BUILD_TARGET").to_string()),
         },
     );
+}
+
+#[test]
+fn fork_build_identity_overrides_packaging_and_retains_provenance() {
+    let package = tempdir().expect("create runtime package");
+    let bin_dir = package.path().join("bin");
+    fs::create_dir(&bin_dir).expect("create runtime binary directory");
+    let executable = bin_dir.join("codex");
+    fs::write(&executable, b"").expect("create runtime binary");
+    fs::write(
+        package.path().join("codex-package.json"),
+        r#"{"version":"0.159.1"}"#,
+    )
+    .expect("create runtime package manifest");
+    let version = "0.159.1-fork0.2.6-0";
+    for context in [
+        InstallContext::from_exe(
+            cfg!(target_os = "macos"),
+            Some(&executable),
+            /*method_override*/ None,
+        ),
+        InstallContext::from_exe(
+            cfg!(target_os = "macos"),
+            /*current_exe*/ None,
+            /*method_override*/ None,
+        ),
+    ] {
+        let info = BuildInfo::resolve(&context, BUILD_COMMIT, Some(version));
+        assert_eq!(
+            info,
+            BuildInfo {
+                version: Version::parse(version).expect("valid fork version"),
+                build_commit: BUILD_COMMIT.to_owned(),
+                target: Some(env!("CODEX_BUILD_TARGET").to_owned()),
+            }
+        );
+        assert_eq!(info.to_string(), version);
+        assert_eq!(info.display_version(), format!("v{version}"));
+        assert!(!info.is_source_build());
+        assert_eq!(
+            BuildInfo::from_version(info.to_string()).version(),
+            info.version()
+        );
+    }
 }
 
 /// Serializing build information preserves release version, commit, and target.

@@ -10,7 +10,7 @@ use std::path::PathBuf;
 
 #[derive(Parser, Debug)]
 #[command(
-    version,
+    version = codex_build_info::VERSION,
     mut_arg("cloud", |arg| arg.global(true)),
     mut_arg("cloud_env", |arg| arg.global(true)),
     override_usage = "codex exec [OPTIONS] [PROMPT]\n       codex exec [OPTIONS] <COMMAND> [ARGS]"

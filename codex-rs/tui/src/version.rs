@@ -1,6 +1,6 @@
 /// The current Codex CLI version as embedded at compile time.
 #[cfg(not(test))]
-pub const CODEX_CLI_VERSION: &str = env!("CARGO_PKG_VERSION");
+pub const CODEX_CLI_VERSION: &str = codex_build_info::VERSION;
 
 /// Keep upstream UI snapshots independent of the Cargo package version.
 #[cfg(test)]

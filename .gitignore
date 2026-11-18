@@ -12,6 +12,7 @@ dist/
 bazel-*
 user.bazelrc
 build/
+/SOURCE-VERSION.json
 out/
 storybook-static/
 
@@ -102,3 +103,6 @@ CHANGELOG.ignore.md
 # Python bytecode files
 __pycache__/
 *.pyc
+
+# Generated fork provenance and Python bytecode.
+/BUILD-VERSION.json

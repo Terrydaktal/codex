@@ -54,7 +54,16 @@
     "scripts/test_port_local_customizations.py",
     "codex-rs/tui/src/image_attachment.rs",
     "codex-rs/tui/src/chatwidget/tests/file_image_tests.rs",
-    "codex-rs/tui/src/chatwidget/snapshots/codex_tui__chatwidget__tests__file_image_inline_draft.snap"
+    "codex-rs/tui/src/chatwidget/snapshots/codex_tui__chatwidget__tests__file_image_inline_draft.snap",
+    "FORK-BASE",
+    "FORK-HISTORY.json",
+    "FORK-VERSION",
+    "local-customizations/fork-versioning.json",
+    "local-customizations/fork-versioning.md",
+    "scripts/build_fork.py",
+    "scripts/fork_version.py",
+    "scripts/test_fork_version.py",
+    "scripts/test_history_versioning.py"
   ],
   "behavior_contracts": [
     {

@@ -12,15 +12,30 @@ use sha2::Sha256;
 
 static BUILD_INFO: OnceLock<BuildInfo> = OnceLock::new();
 
+/// Public executable version; Cargo package manifests remain unchanged.
+pub const VERSION: &str = match option_env!("CODEX_FORK_BUILD_VERSION") {
+    Some(version) => version,
+    None => env!("CARGO_PKG_VERSION"),
+};
+
+#[doc(hidden)]
+pub const SOURCE_COMMIT: &str = match option_env!("CODEX_FORK_BUILD_COMMIT") {
+    Some(commit) => commit,
+    None => "dev",
+};
+
 /// Initialize build information from the commit stamped into the calling executable.
 ///
-/// The environment lookup intentionally expands at the macro call site so Git
-/// changes invalidate only final binary actions, not this shared library.
-/// Cargo builds must supply STABLE_GIT_COMMIT in the build environment.
+/// Upstream workspace stamping expands at the macro call site. Native fork
+/// builds instead embed their source commit alongside their public build label.
 #[macro_export]
 macro_rules! initialize {
     () => {
-        $crate::BuildInfo::initialize(option_env!("STABLE_GIT_COMMIT").unwrap_or("dev"));
+        $crate::BuildInfo::initialize(if $crate::SOURCE_COMMIT == "dev" {
+            option_env!("STABLE_GIT_COMMIT").unwrap_or("dev")
+        } else {
+            $crate::SOURCE_COMMIT
+        });
     };
 }
 
@@ -37,7 +52,13 @@ impl BuildInfo {
     /// Return build information for the current Codex runtime.
     pub fn get() -> Self {
         BUILD_INFO
-            .get_or_init(|| Self::resolve(InstallContext::current(), "dev"))
+            .get_or_init(|| {
+                Self::resolve(
+                    InstallContext::current(),
+                    SOURCE_COMMIT,
+                    option_env!("CODEX_FORK_BUILD_VERSION"),
+                )
+            })
             .clone()
     }
 
@@ -47,7 +68,13 @@ impl BuildInfo {
     /// invalidating the shared Rust library graph.
     #[doc(hidden)]
     pub fn initialize(build_commit: &'static str) {
-        let _ = BUILD_INFO.get_or_init(|| Self::resolve(InstallContext::current(), build_commit));
+        let _ = BUILD_INFO.get_or_init(|| {
+            Self::resolve(
+                InstallContext::current(),
+                build_commit,
+                option_env!("CODEX_FORK_BUILD_VERSION"),
+            )
+        });
     }
 
     /// Recover structured release information from a persisted version string.
@@ -105,7 +132,18 @@ impl BuildInfo {
         self.target.as_deref()
     }
 
-    fn resolve(install_context: &InstallContext, build_commit: &'static str) -> Self {
+    fn resolve(
+        install_context: &InstallContext,
+        build_commit: &'static str,
+        fork_version: Option<&str>,
+    ) -> Self {
+        if let Some(version) = fork_version.and_then(|version| Version::parse(version).ok()) {
+            return Self {
+                version,
+                build_commit: build_commit.to_owned(),
+                target: Some(env!("CODEX_BUILD_TARGET").to_owned()),
+            };
+        }
         if let Some(manifest) = install_context.package_manifest() {
             return Self {
                 version: manifest.version,

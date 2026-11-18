@@ -1,0 +1,23 @@
+{
+  "scope": "Native Cargo build identity; no installation or session replacement",
+  "contracts": [
+    "Format is UPSTREAM-forkREBASES.HISTORY_REWRITES.COMMITS-BUILD. Rebase and whole-history-rewrite counts advance independently and explicitly; the full first-parent fork commit count excludes upstream and has no application-defined maximum or decimal carry.",
+    "Parallel build reservations start at zero and remain unique and persistent",
+    "Failed attempts consume one number; preallocated Cargo stamps do not consume a second",
+    "Queries and cached Cargo no-ops do not consume build numbers or refresh the Git index",
+    "Branch advancement invalidates embedded build metadata",
+    "Git-free exports carry validated source provenance",
+    "CLI, TUI, exec, backend handshake and BuildInfo share the compiled label even with upstream package metadata",
+    "Verified native and sandbox companions are frozen beside the published Codex executable",
+    "Versioning does not rewrite tracked manifests, edit user launch links or restart sessions",
+    "New source commit hashes, including amended tips, start a fresh build sequence at zero; dirty edits and label-only changes continue the same commit sequence.",
+    "Historical rebase/rewrite seeds and explicitly recorded future events are preserved in FORK-HISTORY.json; zero observed rebases does not prove zero lifetime upgrades.",
+    "Duplicate or invalid upstream upgrades and corrupt ledgers fail without overwriting version inputs.",
+    "Version-only legacy counter entries are preserved; only build-stamp-proven reservations are attributed to full source commit hashes during migration."
+  ],
+  "tests": [
+    "scripts/test_fork_version.py",
+    "codex-rs/build-info/src/build_info_tests.rs"
+  ],
+  "history_contract_tests": "scripts/test_history_versioning.py"
+}

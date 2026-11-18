@@ -16,12 +16,17 @@ preserved in `archives/*.tar.zst`. These snapshots exclude Cargo build outputs.
 `rg`/`fd` searches skip it. Do not add these archives to the customization
 manifest or create fresh full snapshots for every routine upgrade.
 
-`codex-rs/target` is a symlink to the reusable build cache at
-`/home/lewis/.cache/codex/cargo-target`. The installed `~/.local/bin/codex`
-symlink uses the canonical checkout path. Keep `codex-code-mode-host` beside
-`codex` in the release directory. Versioned compatibility symlinks may remain
-while old sessions are open; they are not additional source checkouts. Prune
-obsolete build artifacts separately from source/history archives.
+`codex-rs/target` and `build/fork-target` are normal, Git-ignored directories
+inside this checkout. Keep Codex build outputs here, not in an external `/data`
+or user-cache target directory. The installed `~/.local/bin/codex` symlink points
+to `/home/lewis/repos/codex/build/runtime/codex`, which is atomically retargeted
+to a verified `build/release.<id>/codex`. Keep `codex-code-mode-host` and the
+native sandbox companion beside that frozen executable. Fork versioning and
+release publication are described in `fork-versioning.md`. Preserved local
+diagnostics and retired source trees live in `archives/diagnostics/` and
+`archives/retired-source/`. Versioned compatibility symlinks may remain while old
+sessions are open; they are not additional source checkouts. Prune obsolete
+build artifacts separately from source/history archives.
 
 ## Upgrade workflow
 
