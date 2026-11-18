@@ -117,7 +117,9 @@ async fn only_a_confirmed_empty_new_task_shows_the_sparkle() -> Result<()> {
             thread.blocks_direct_input = true;
         }
         let initial_message = (scenario == "initial_prompt")
-            .then(|| create_initial_user_message(Some("hello".into()), Vec::new(), Vec::new()))
+            .then(|| {
+                create_initial_user_message(Some("hello".into()), Vec::new(), Vec::new()).unwrap()
+            })
             .flatten();
         app.replace_chat_widget_with_app_server_thread(
             &mut tui,

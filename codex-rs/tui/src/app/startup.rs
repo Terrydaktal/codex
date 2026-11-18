@@ -726,6 +726,15 @@ impl App {
         });
         let initial_config = scoped.as_deref().unwrap_or(&config);
         let resuming_thread = matches!(&session_selection, SessionSelection::Resume(_));
+        let initial_user_message = match crate::chatwidget::create_initial_user_message(
+            initial_prompt.clone(),
+            initial_images.clone(),
+            // CLI prompt args are plain strings, so they don't provide element ranges.
+            Vec::new(),
+        ) {
+            Ok(message) => message,
+            Err(error) => return shutdown_on_startup_error(app_server, &mut other_backends, error).await,
+        };
         let (mut chat_widget, initial_started_thread) = match session_selection {
             SessionSelection::StartFresh
             | SessionSelection::Exit
@@ -769,12 +778,7 @@ impl App {
                     frame_requester: tui.frame_requester(),
                     app_event_tx: app_event_tx.clone(),
                     workspace_command_runner: Some(workspace_command_runner.clone()),
-                    initial_user_message: crate::chatwidget::create_initial_user_message(
-                        initial_prompt.clone(),
-                        initial_images.clone(),
-                        // CLI prompt args are plain strings, so they don't provide element ranges.
-                        Vec::new(),
-                    ),
+                    initial_user_message,
                     enhanced_keys_supported,
                     has_chatgpt_account,
                     requires_openai_auth,
@@ -929,13 +933,7 @@ impl App {
                     frame_requester: tui.frame_requester(),
                     app_event_tx: app_event_tx.clone(),
                     workspace_command_runner: Some(workspace_command_runner.clone()),
-                    initial_user_message: crate::chatwidget::create_initial_user_message(
-                        initial_prompt.clone(),
-                        initial_images.clone(),
-                        // CLI prompt args are plain strings, so they don't provide element ranges.
-                        Vec::new(),
-                    )
-                    .filter(|_| resumed.is_some()),
+                    initial_user_message: initial_user_message.filter(|_| resumed.is_some()),
                     enhanced_keys_supported,
                     has_chatgpt_account,
                     requires_openai_auth,
@@ -1041,13 +1039,7 @@ impl App {
                     frame_requester: tui.frame_requester(),
                     app_event_tx: app_event_tx.clone(),
                     workspace_command_runner: Some(workspace_command_runner.clone()),
-                    initial_user_message: crate::chatwidget::create_initial_user_message(
-                        initial_prompt.clone(),
-                        initial_images.clone(),
-                        // CLI prompt args are plain strings, so they don't provide element ranges.
-                        Vec::new(),
-                    )
-                    .filter(|_| forked.is_some()),
+                    initial_user_message: initial_user_message.filter(|_| forked.is_some()),
                     enhanced_keys_supported,
                     has_chatgpt_account,
                     requires_openai_auth,

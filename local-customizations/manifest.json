@@ -58,9 +58,28 @@
     "codex-rs/cli/src/memory_allocator_tests.rs",
     "codex-rs/cli/tests/memory_allocator.rs",
     "codex-rs/cli/tests/fixtures/memory_allocator_probe.c",
-    "scripts/test_port_local_customizations.py"
+    "scripts/test_port_local_customizations.py",
+    "codex-rs/tui/src/image_attachment.rs",
+    "codex-rs/tui/src/chatwidget/tests/file_image_tests.rs",
+    "codex-rs/tui/src/chatwidget/snapshots/codex_tui__chatwidget__tests__file_image_inline_draft.snap"
   ],
   "behavior_contracts": [
+    {
+      "id": "local-image-files-captured-before-queueing",
+      "owner": "codex-tui",
+      "contract": "New dropped/pasted image paths, image-file completions and CLI initial images capture owned image data before queueing. Source deletion or replacement cannot change accepted attachments. Use the existing inline transport, preserve draft/queue handoff and mixed-image labels, and enforce the shared 32 MiB encoded budget without silently falling back to filenames on capture errors.",
+      "tests": [
+        "file_image_queued_before_session_survives_source_deletion",
+        "file_image_queued_during_turn_survives_source_deletion",
+        "file_image_snapshots_keep_distinct_bytes_when_the_same_path_is_replaced",
+        "file_image_snapshot_survives_draft_handoff_and_stays_inline",
+        "file_image_initial_prompt_captures_bytes_before_startup_queueing",
+        "file_image_snapshot_mixes_with_clipboard_bytes_in_a_queued_message",
+        "file_image_over_transport_limit_preserves_the_draft_and_reports_failure",
+        "file_image_snapshot_budget_counts_the_data_url_prefix_and_padding",
+        "adjacent_image_completion_inserts_leading_separator"
+      ]
+    },
     {
       "id": "clipboard-images-inline-at-cursor",
       "owner": "codex-tui",

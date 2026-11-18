@@ -380,7 +380,11 @@ impl ChatComposer {
                 .pending_pastes
                 .push((placeholder, pasted.into_owned()));
         } else if let Some(image) = image {
-            self.attach_image(image);
+            if self.dot_images {
+                self.attach_images_at([image], target);
+            } else if let Some(url) = self.capture_file_image(&image) {
+                self.attach_clipboard_image(url);
+            }
             let cursor = self.draft.textarea.cursor();
             self.draft.textarea.insert_str_at(cursor, " ");
         } else {

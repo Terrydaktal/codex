@@ -295,6 +295,9 @@
 //! - Newly pasted clipboard bytes stay in URL transport but insert an atomic image
 //!   placeholder at the cursor, just like dropped files. Their matching URL is
 //!   removed when that placeholder is deleted; they do not also render as rows.
+//! - New file drops, pasted image paths, and image-file completions capture owned
+//!   bytes immediately into the same transport. Queued drafts never reopen those
+//!   source files. Legacy/replayed path attachments remain supported.
 //!
 //! # Non-bracketed Paste Bursts
 //!
@@ -1991,7 +1994,8 @@ impl ChatComposer {
         }
     }
 
-    /// Insert an attachment placeholder and track it for the next submission.
+    /// Construct legacy path-based attachment fixtures for replay and editor tests.
+    #[cfg(test)]
     pub fn attach_image(&mut self, path: PathBuf) {
         self.attach_images([path]);
     }
@@ -2702,11 +2706,13 @@ impl ChatComposer {
             match image::image_dimensions(&full_path) {
                 Ok((width, height)) => {
                     tracing::debug!("selected image dimensions={}x{}", width, height);
-                    let start_idx = token_range.start;
-                    self.draft.textarea.replace_range(token_range, "");
-                    self.draft.textarea.set_cursor(start_idx);
-                    self.attach_image(full_path);
-                    self.advance_past_completion_separator();
+                    if let Some(url) = self.capture_file_image(&full_path) {
+                        let start_idx = token_range.start;
+                        self.draft.textarea.replace_range(token_range, "");
+                        self.draft.textarea.set_cursor(start_idx);
+                        self.attach_clipboard_image(url);
+                        self.advance_past_completion_separator();
+                    }
                 }
                 Err(err) => {
                     tracing::trace!("image dimensions lookup failed: {err}");
@@ -10632,7 +10638,16 @@ mod tests {
         );
 
         assert_eq!(composer.current_text(), "@sample [Image #1] ");
-        assert_eq!(composer.local_image_paths(), vec![image_path]);
+        let encoded = base64::Engine::encode(
+            &base64::engine::general_purpose::STANDARD,
+            std::fs::read(&image_path).unwrap(),
+        );
+        std::fs::remove_file(&image_path).unwrap();
+        assert_eq!(
+            composer.remote_image_urls(),
+            vec![format!("data:image/png;base64,{encoded}")]
+        );
+        assert!(composer.local_image_paths().is_empty());
         let _ = composer.handle_key_event(KeyEvent::new(KeyCode::Esc, KeyModifiers::NONE));
         let _ = composer.handle_key_event(KeyEvent::new(KeyCode::Char('u'), KeyModifiers::NONE));
         assert_eq!(composer.draft_snapshot(), before);

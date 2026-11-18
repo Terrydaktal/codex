@@ -15,6 +15,8 @@ use crate::bottom_pane::CommandPrefixHandling;
 use crate::bottom_pane::LocalImageAttachment;
 use crate::bottom_pane::MentionBinding;
 use crate::bottom_pane::QueuedInputAction;
+use crate::clipboard_paste::MAX_CLIPBOARD_IMAGE_DATA_URL_BYTES;
+use crate::image_attachment::snapshot_image_file;
 use codex_app_server_protocol::ImageReference;
 use codex_app_server_protocol::TextElement as AppServerTextElement;
 use codex_app_server_protocol::UserInput;
@@ -275,26 +277,30 @@ pub(crate) fn create_initial_user_message(
     text: Option<String>,
     local_image_paths: Vec<PathBuf>,
     text_elements: Vec<TextElement>,
-) -> Option<UserMessage> {
+) -> std::io::Result<Option<UserMessage>> {
     let text = text.unwrap_or_default();
     if text.is_empty() && local_image_paths.is_empty() {
-        None
+        Ok(None)
     } else {
-        let local_images = local_image_paths
-            .into_iter()
-            .enumerate()
-            .map(|(idx, path)| LocalImageAttachment {
-                placeholder: local_image_label_text(idx + 1),
-                path,
-            })
-            .collect();
-        Some(UserMessage {
+        let mut remaining_bytes = MAX_CLIPBOARD_IMAGE_DATA_URL_BYTES;
+        let mut remote_image_urls = Vec::with_capacity(local_image_paths.len());
+        for path in local_image_paths {
+            let url = snapshot_image_file(&path, remaining_bytes).map_err(|error| {
+                std::io::Error::other(format!(
+                    "Failed to attach image {}: {error}",
+                    path.display()
+                ))
+            })?;
+            remaining_bytes -= url.len();
+            remote_image_urls.push(url);
+        }
+        Ok(Some(UserMessage {
             text,
-            local_images,
-            remote_image_urls: Vec::new(),
+            local_images: Vec::new(),
+            remote_image_urls,
             text_elements,
             mention_bindings: Vec::new(),
-        })
+        }))
     }
 }
 

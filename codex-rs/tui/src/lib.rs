@@ -172,6 +172,7 @@ mod goal_files;
 mod history_cell;
 mod hooks_rpc;
 mod ide_context;
+mod image_attachment;
 mod inline_visualization;
 pub(crate) mod insert_history;
 mod managed_worktree_tool_specs;

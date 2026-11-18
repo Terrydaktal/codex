@@ -406,7 +406,7 @@ async fn pending_windows_sandbox_setup_blocks_thread_replacement() -> Result<()>
         Some("review this".to_string()),
         Vec::new(),
         Vec::new(),
-    );
+    )?;
     app.chat_widget.initial_user_message = prompt.clone();
 
     app.select_agent_thread(&mut tui, &mut app_server, other)

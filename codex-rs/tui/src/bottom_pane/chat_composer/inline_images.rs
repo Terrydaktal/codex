@@ -1,10 +1,13 @@
-//! Clipboard bytes use the existing URL transport, with atomic placeholders at the cursor.
+//! Clipboard and newly attached file bytes use URL transport, with atomic inline placeholders.
 //! The text elements carry their placement through draft/history restoration; no temporary
 //! file or additional serialized attachment state is needed. URL images without an atomic
 //! placeholder keep the existing remote-row presentation.
 
 use super::*;
+use crate::clipboard_paste::MAX_CLIPBOARD_IMAGE_DATA_URL_BYTES;
+use crate::image_attachment::snapshot_image_file;
 use codex_protocol::models::local_image_label_text;
+use std::path::Path;
 
 impl ChatComposer {
     pub(crate) fn finish_inline_image_paste(&mut self, urls: Vec<String>) {
@@ -16,7 +19,8 @@ impl ChatComposer {
         let elements_before = self.draft.textarea.element_payloads();
         for url in urls {
             self.attachments.remote_image_urls.push(url);
-            self.attachments.relabel_local_images(&mut self.draft.textarea);
+            self.attachments
+                .relabel_local_images(&mut self.draft.textarea);
             let label = local_image_label_text(self.attachments.remote_image_urls.len());
             target = self.draft.textarea.insert_image_at(target, &label);
         }
@@ -25,6 +29,28 @@ impl ChatComposer {
         self.sync_popups();
         if started_edit {
             self.finish_edit();
+        }
+    }
+
+    pub(super) fn capture_file_image(&self, path: &Path) -> Option<String> {
+        let used_bytes: usize = self
+            .attachments
+            .remote_image_urls
+            .iter()
+            .map(String::len)
+            .sum();
+        let remaining_bytes = MAX_CLIPBOARD_IMAGE_DATA_URL_BYTES.saturating_sub(used_bytes);
+        match snapshot_image_file(path, remaining_bytes) {
+            Ok(url) => Some(url),
+            Err(error) => {
+                self.app_event_tx.send(AppEvent::InsertHistoryCell(Box::new(
+                    history_cell::new_error_event(format!(
+                        "Failed to attach image {}: {error}",
+                        path.display()
+                    )),
+                )));
+                None
+            }
         }
     }
 

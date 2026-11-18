@@ -915,7 +915,8 @@ fn set_test_initial_prompt(app: &mut App, initial_prompt: String) {
             Some(initial_prompt),
             Vec::new(),
             Vec::new(),
-        ),
+        )
+        .unwrap(),
         enhanced_keys_supported: false,
         has_chatgpt_account: false,
         has_codex_backend_auth: false,

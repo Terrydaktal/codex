@@ -1,0 +1,7 @@
+---
+source: tui/src/chatwidget/tests/file_image_tests.rs
+expression: "normalize_snapshot_paths(render_bottom_popup(&restored, 80))"
+---
+› before [Image #1] after
+
+  GPT-5.6-Sol default · /tmp/project

@@ -167,7 +167,7 @@ async fn matching_builtin_permission_selection_submits_pending_prompt() -> Resul
     app.enqueue_primary_thread_session(started.session, started.turns)
         .await?;
     app.chat_widget.initial_user_message =
-        create_initial_user_message(Some("review this".to_string()), Vec::new(), Vec::new());
+        create_initial_user_message(Some("review this".to_string()), Vec::new(), Vec::new())?;
     let config = app.chat_widget.config_ref();
     let selection = PermissionProfileSelection {
         profile_id: config.permissions.active_permission_profile().unwrap().id,

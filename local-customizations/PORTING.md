@@ -257,8 +257,15 @@ atomic `[Image #N]` at the cursor, matching drag-and-drop, rather than a separat
 row above the draft. Delete the matching bytes when its placeholder is removed;
 preserve numbering through mixed local/clipboard images, external editing, and
 merging queued drafts. Existing remote URLs without inline elements retain their
-row presentation. Ordinary local file attachments remain path-based. Preserve
-coverage for both paste routes and image-only input.
+row presentation. New file drops, pasted image paths, image-file completions,
+and CLI initial images also snapshot their encoded bytes before queueing, using
+`image_attachment.rs` and the same shared 32 MiB data-URL budget. Do not defer
+opening temporary screenshot paths until a turn starts: the source may have
+been deleted or replaced in the meantime. Capture errors must be visible and
+must not substitute a dangling file attachment; editor capture failures keep
+the existing draft. Historical path-based records remain supported, but an
+already missing historical source cannot be recovered. Preserve the
+`file_image_tests` regressions, both clipboard paste routes, and image-only input.
 
 Selection must not write to the clipboard. Only explicit copy shortcuts
 (Ctrl+C, Ctrl+Shift+C, and Cmd+C) copy selected transcript or composer text;

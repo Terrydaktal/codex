@@ -3828,7 +3828,7 @@ async fn image_preparation_failure_restores_full_input_without_submitting() {
         pixels.save(&path).unwrap();
         chat.set_remote_image_urls(vec!["https://example.com/remote.png".into()]);
         chat.bottom_pane.attach_images([path.clone()]);
-        chat.handle_paste(" describe $file".into());
+        chat.insert_str(" describe $file");
         chat.bottom_pane.set_composer_text_with_mention_bindings(
             chat.bottom_pane.composer_text(),
             chat.bottom_pane.composer_text_elements(),
@@ -3852,12 +3852,16 @@ async fn image_preparation_failure_restores_full_input_without_submitting() {
             std::fs::remove_file(&path).unwrap();
         }
         chat.handle_key_event(KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE));
-        while let Some(event) = rx.recv().await {
-            if let AppEvent::ImagesPrepared(id) = event {
-                chat.on_images_prepared(id);
-                break;
+        tokio::time::timeout(Duration::from_secs(5), async {
+            while let Some(event) = rx.recv().await {
+                if let AppEvent::ImagesPrepared(id) = event {
+                    chat.on_images_prepared(id);
+                    break;
+                }
             }
-        }
+        })
+        .await
+        .expect("legacy image preparation must complete");
         assert!(
             op_rx.try_recv().is_err(),
             "preparation failure must not emit an operation"

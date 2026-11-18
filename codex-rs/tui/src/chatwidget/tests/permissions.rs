@@ -1234,7 +1234,7 @@ async fn required_windows_sandbox_setup_defers_configured_initial_prompt() {
         WindowsSandboxSetupMode::Unelevated,
     ]));
     chat.initial_user_message =
-        create_initial_user_message(Some(initial_prompt.clone()), Vec::new(), Vec::new());
+        create_initial_user_message(Some(initial_prompt.clone()), Vec::new(), Vec::new()).unwrap();
 
     chat.handle_thread_session(crate::session_state::ThreadSessionState {
         read_only_history: false,
@@ -1298,7 +1298,8 @@ async fn mixed_executors_restore_required_sandbox_prompt_without_submitting() {
     chat.windows_sandbox_config.mode = Some(WindowsSandboxSetupMode::Elevated);
     chat.windows_sandbox_config.requirements = None;
     chat.initial_user_message =
-        create_initial_user_message(Some("review this".to_string()), Vec::new(), Vec::new());
+        create_initial_user_message(Some("review this".to_string()), Vec::new(), Vec::new())
+            .unwrap();
 
     chat.submit_initial_user_message_if_pending();
     assert!(chat.initial_user_message.is_some());
