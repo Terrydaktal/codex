@@ -328,7 +328,6 @@ async fn reconnect_restores_history_permissions_and_resumes_unsent_input() -> Re
             .agent_navigation
             .begin_picker_refresh(id)
             .unwrap();
-        app.last_subagent_backfill_attempt = Some(id);
         app.rate_limit_refresh_state
             .start(
                 RateLimitRefreshOrigin::Recovery,
@@ -464,7 +463,6 @@ async fn reconnect_restores_history_permissions_and_resumes_unsent_input() -> Re
         );
         assert!(!app.reconnect.offline);
         assert!(!app.thread_unavailable(id));
-        assert_eq!(app.last_subagent_backfill_attempt, None);
         assert!(
             app.rate_limit_refresh_state
                 .start(

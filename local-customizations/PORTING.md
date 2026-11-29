@@ -232,6 +232,20 @@ navigation and submission behavior. Regression tests live in
 `chatwidget/tests/input_recall_tests.rs` and the app-server
 `tests/suite/v2/turn_input_recall.rs` public API test.
 
+## Explicit agent selection
+
+Do not restore Alt+Left/Right agent cycling or its legacy macOS Option+b/f
+fallbacks. The desktop mouse daemon translates Back/Forward into Alt+Left/Right
+inside XFCE Terminal, so those bindings unintentionally switched agents from an
+empty composer. Loading and highlighting a large agent transcript could leave
+the interface blank and unresponsive.
+
+Keep normal word-wise composer movement and explicit agent selection through
+the existing agent menus. Remove the cycling handlers, their dedicated backfill
+state, fixed-key reservations and shortcut-help hints together. Regression tests
+must cover an empty composer with multiple loaded agents and assert that these
+keys neither change the selected thread nor make backend requests.
+
 ## Clipboard image paste
 
 Ctrl+V, Ctrl+Shift+V, and Ctrl+Alt+V first probe the clipboard for an image and

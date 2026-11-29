@@ -70,8 +70,6 @@ use crate::model_migration::migration_copy_for_models;
 use crate::model_migration::run_model_migration_prompt;
 use crate::multi_agents::agent_picker_status_dot_spans;
 use crate::multi_agents::format_agent_picker_item_name;
-use crate::multi_agents::next_agent_shortcut_matches;
-use crate::multi_agents::previous_agent_shortcut_matches;
 use crate::multi_agents::sub_agent_activity_display;
 use crate::pager_overlay::Overlay;
 use crate::render::highlight::highlight_bash_to_lines;
@@ -306,8 +304,8 @@ mod startup;
 pub(crate) mod startup_bootstrap;
 mod startup_prompts;
 mod startup_warnings;
-pub(crate) mod thread_attachment;
 mod task_usage_aggregation;
+pub(crate) mod thread_attachment;
 mod thread_event_buffer;
 mod thread_events;
 mod thread_goal_actions;
@@ -336,7 +334,6 @@ mod warnings_tests;
 mod working_directory;
 mod workspace_hud;
 
-use self::agent_navigation::AgentNavigationDirection;
 use self::agent_navigation::AgentNavigationState;
 use self::app_server_requests::PendingAppServerRequests;
 use self::loaded_threads::find_loaded_subagent_threads_for_primary;
@@ -347,8 +344,8 @@ use self::side::SideParentStatus;
 use self::side::SideParentStatusChange;
 use self::side::SideThreadState;
 use self::startup_prompts::*;
-pub(crate) use self::thread_events::ThreadInterruptFailure;
 use self::task_usage_aggregation::TaskUsageAggregationState;
+pub(crate) use self::thread_events::ThreadInterruptFailure;
 use self::thread_events::*;
 use self::thread_views::ThreadView;
 use self::thread_views::ThreadViews;
@@ -684,7 +681,6 @@ pub(crate) struct App {
     sidebar_press: Option<side_focus::SidebarPress>,
     task_usage_aggregation: TaskUsageAggregationState,
     primary_thread_id: Option<ThreadId>,
-    last_subagent_backfill_attempt: Option<ThreadId>,
     primary_session_configured: Option<ThreadSessionState>,
     pending_primary_events: VecDeque<ThreadBufferedEvent>,
     dynamic_tool_status_updates:

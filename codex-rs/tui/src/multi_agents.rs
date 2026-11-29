@@ -1,8 +1,8 @@
 //! Helpers for rendering and navigating multi-agent state in the TUI.
 //!
-//! This module owns the shared presentation contracts for multi-agent history rows, `/subagents`
-//! picker entries, and the fast-switch keyboard shortcuts. Higher-level coordination, such as
-//! deciding which thread becomes active or when a thread closes, stays in [`crate::app::App`].
+//! This module owns the shared presentation contracts for multi-agent history rows and `/subagents`
+//! picker entries. Higher-level coordination, such as deciding which thread becomes active or when
+//! a thread closes, stays in [`crate::app::App`].
 
 #[path = "multi_agents_history.rs"]
 mod history;
@@ -24,12 +24,6 @@ use codex_app_server_protocol::SubAgentActivityKind;
 use codex_app_server_protocol::ThreadItemPayload;
 use codex_protocol::ThreadId;
 use codex_protocol::openai_models::ReasoningEffort as ReasoningEffortConfig;
-use crossterm::event::KeyCode;
-use crossterm::event::KeyEvent;
-#[cfg(target_os = "macos")]
-use crossterm::event::KeyEventKind;
-#[cfg(target_os = "macos")]
-use crossterm::event::KeyModifiers;
 use ratatui::style::Stylize;
 use ratatui::text::Line;
 use ratatui::text::Span;
@@ -118,89 +112,6 @@ pub(crate) fn format_agent_picker_item_name(
         (None, Some(agent_role)) => format!("[{agent_role}]"),
         (None, None) => "Agent".to_string(),
     }
-}
-
-pub(crate) fn previous_agent_shortcut() -> crate::key_hint::KeyBinding {
-    crate::key_hint::alt(KeyCode::Left)
-}
-
-pub(crate) fn next_agent_shortcut() -> crate::key_hint::KeyBinding {
-    crate::key_hint::alt(KeyCode::Right)
-}
-
-/// Matches the canonical "previous agent" binding plus platform-specific fallbacks that keep agent
-/// navigation working when enhanced key reporting is unavailable.
-pub(crate) fn previous_agent_shortcut_matches(
-    key_event: KeyEvent,
-    allow_word_motion_fallback: bool,
-) -> bool {
-    previous_agent_shortcut().is_press(key_event)
-        || previous_agent_word_motion_fallback(key_event, allow_word_motion_fallback)
-}
-
-/// Matches the canonical "next agent" binding plus platform-specific fallbacks that keep agent
-/// navigation working when enhanced key reporting is unavailable.
-pub(crate) fn next_agent_shortcut_matches(
-    key_event: KeyEvent,
-    allow_word_motion_fallback: bool,
-) -> bool {
-    next_agent_shortcut().is_press(key_event)
-        || next_agent_word_motion_fallback(key_event, allow_word_motion_fallback)
-}
-
-#[cfg(target_os = "macos")]
-fn previous_agent_word_motion_fallback(
-    key_event: KeyEvent,
-    allow_word_motion_fallback: bool,
-) -> bool {
-    // Some terminals, especially on macOS, send Option+b/f as word-motion keys instead of
-    // Option+arrow events unless enhanced keyboard reporting is enabled. Callers should only
-    // enable this fallback when the composer is empty so draft editing retains the expected
-    // word-wise motion behavior.
-    allow_word_motion_fallback
-        && matches!(
-            key_event,
-            KeyEvent {
-                code: KeyCode::Char('b'),
-                modifiers: KeyModifiers::ALT,
-                kind: KeyEventKind::Press | KeyEventKind::Repeat,
-                ..
-            }
-        )
-}
-
-#[cfg(not(target_os = "macos"))]
-fn previous_agent_word_motion_fallback(
-    _key_event: KeyEvent,
-    _allow_word_motion_fallback: bool,
-) -> bool {
-    false
-}
-
-#[cfg(target_os = "macos")]
-fn next_agent_word_motion_fallback(key_event: KeyEvent, allow_word_motion_fallback: bool) -> bool {
-    // Some terminals, especially on macOS, send Option+b/f as word-motion keys instead of
-    // Option+arrow events unless enhanced keyboard reporting is enabled. Callers should only
-    // enable this fallback when the composer is empty so draft editing retains the expected
-    // word-wise motion behavior.
-    allow_word_motion_fallback
-        && matches!(
-            key_event,
-            KeyEvent {
-                code: KeyCode::Char('f'),
-                modifiers: KeyModifiers::ALT,
-                kind: KeyEventKind::Press | KeyEventKind::Repeat,
-                ..
-            }
-        )
-}
-
-#[cfg(not(target_os = "macos"))]
-fn next_agent_word_motion_fallback(
-    _key_event: KeyEvent,
-    _allow_word_motion_fallback: bool,
-) -> bool {
-    false
 }
 
 pub(crate) fn spawn_request_summary(item: &ThreadItemPayload) -> Option<SpawnRequestSummary> {
@@ -705,10 +616,6 @@ fn error_summary_spans(error: &str) -> Vec<Span<'static>> {
 mod tests {
     use super::*;
     use crate::history_cell::HistoryCell;
-    #[cfg(target_os = "macos")]
-    use crossterm::event::KeyEvent;
-    #[cfg(target_os = "macos")]
-    use crossterm::event::KeyModifiers;
     use insta::assert_snapshot;
     use pretty_assertions::assert_eq;
     use ratatui::style::Color;
@@ -932,56 +839,6 @@ mod tests {
             .collect::<Vec<_>>()
             .join("\n\n");
         assert_snapshot!("collab_agent_transcript", snapshot);
-    }
-
-    #[cfg(target_os = "macos")]
-    #[test]
-    fn agent_shortcut_matches_option_arrow_word_motion_fallbacks_only_when_allowed() {
-        assert!(previous_agent_shortcut_matches(
-            KeyEvent::new(KeyCode::Left, KeyModifiers::ALT),
-            /*allow_word_motion_fallback*/ false,
-        ));
-        assert!(next_agent_shortcut_matches(
-            KeyEvent::new(KeyCode::Right, KeyModifiers::ALT),
-            /*allow_word_motion_fallback*/ false,
-        ));
-        assert!(previous_agent_shortcut_matches(
-            KeyEvent::new(KeyCode::Char('b'), KeyModifiers::ALT),
-            /*allow_word_motion_fallback*/ true,
-        ));
-        assert!(next_agent_shortcut_matches(
-            KeyEvent::new(KeyCode::Char('f'), KeyModifiers::ALT),
-            /*allow_word_motion_fallback*/ true,
-        ));
-        assert!(!previous_agent_shortcut_matches(
-            KeyEvent::new(KeyCode::Char('b'), KeyModifiers::ALT),
-            /*allow_word_motion_fallback*/ false,
-        ));
-        assert!(!next_agent_shortcut_matches(
-            KeyEvent::new(KeyCode::Char('f'), KeyModifiers::ALT),
-            /*allow_word_motion_fallback*/ false,
-        ));
-    }
-
-    #[cfg(not(target_os = "macos"))]
-    #[test]
-    fn agent_shortcut_matches_option_arrows_only() {
-        assert!(previous_agent_shortcut_matches(
-            KeyEvent::new(KeyCode::Left, crossterm::event::KeyModifiers::ALT,),
-            /*allow_word_motion_fallback*/ false
-        ));
-        assert!(next_agent_shortcut_matches(
-            KeyEvent::new(KeyCode::Right, crossterm::event::KeyModifiers::ALT,),
-            /*allow_word_motion_fallback*/ false
-        ));
-        assert!(!previous_agent_shortcut_matches(
-            KeyEvent::new(KeyCode::Char('b'), crossterm::event::KeyModifiers::ALT,),
-            /*allow_word_motion_fallback*/ false
-        ));
-        assert!(!next_agent_shortcut_matches(
-            KeyEvent::new(KeyCode::Char('f'), crossterm::event::KeyModifiers::ALT,),
-            /*allow_word_motion_fallback*/ false
-        ));
     }
 
     #[test]

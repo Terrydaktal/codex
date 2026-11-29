@@ -143,6 +143,32 @@ async fn selecting_loaded_threads_keeps_local_history_and_the_edit_position() ->
 }
 
 #[tokio::test]
+async fn alt_arrows_keep_word_movement_in_the_composer() -> Result<()> {
+    let (mut app, _events, _ops) = make_test_app_with_channels().await;
+    let mut tui = crate::tui::test_support::make_test_tui()?;
+    let mut app_server = start_config_write_test_app_server(&app).await?;
+    app.chat_widget
+        .restore_user_message_to_composer("alpha beta".into());
+    app.handle_key_event(
+        &mut tui,
+        &mut app_server,
+        KeyEvent::new(KeyCode::Left, KeyModifiers::ALT),
+    )
+    .await;
+    app.chat_widget.insert_str("X");
+    app.handle_key_event(
+        &mut tui,
+        &mut app_server,
+        KeyEvent::new(KeyCode::Right, KeyModifiers::ALT),
+    )
+    .await;
+    app.chat_widget.insert_str("Y");
+    assert_eq!(app.chat_widget.composer_text_with_pending(), "alpha XbetaY");
+    app_server.shutdown().await?;
+    Ok(())
+}
+
+#[tokio::test]
 async fn selecting_a_thread_after_lost_events_refreshes_it_and_keeps_the_draft() -> Result<()> {
     use codex_app_server_client::AppServerEvent;
 

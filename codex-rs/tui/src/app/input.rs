@@ -69,11 +69,6 @@ impl App {
             && !(!overview_owns_input
                 && key_event.kind == KeyEventKind::Press
                 && matches!(key_event.code, KeyCode::Char('v' | 'V')))
-            // Empty-draft agent navigation also has fixed legacy-terminal fallbacks.
-            && !(!overview_owns_input
-                && self.chat_widget.composer_text_with_pending().is_empty()
-                && (previous_agent_shortcut_matches(key_event, /*allow_word_motion_fallback*/ true)
-                    || next_agent_shortcut_matches(key_event, /*allow_word_motion_fallback*/ true)))
             && !self.keymap.has_single_binding(key_event, active_contexts)
             && !matches!(
                 self.key_chord_matcher.clone().advance(
@@ -706,43 +701,6 @@ impl App {
                 archived_thread::resume_after_unarchive(self, tui, app_server, thread_id).await;
                 return;
             }
-        }
-        // Some terminals, especially on macOS, encode Option+Left/Right as Option+b/f unless
-        // enhanced keyboard reporting is available. We only treat those word-motion fallbacks as
-        // agent-switch shortcuts when the composer is empty so we never steal the expected
-        // editing behavior for moving across words inside a draft.
-        let allow_agent_word_motion_fallback = !self.enhanced_keys_supported
-            && self.chat_widget.composer_text_with_pending().is_empty();
-        if self.overlay.is_none()
-            && self.chat_widget.no_modal_or_popup_active()
-            // Alt+Left/Right are also natural word-motion keys in the composer. Keep agent
-            // fast-switch available only once the draft is empty so editing behavior wins whenever
-            // there is text on screen.
-            && self.chat_widget.composer_text_with_pending().is_empty()
-            && previous_agent_shortcut_matches(key_event, allow_agent_word_motion_fallback)
-        {
-            if let Some(thread_id) = self
-                .adjacent_thread_id_with_backfill(app_server, AgentNavigationDirection::Previous)
-                .await
-            {
-                let _ = self.select_agent_thread(tui, app_server, thread_id).await;
-            }
-            return;
-        }
-        if self.overlay.is_none()
-            && self.chat_widget.no_modal_or_popup_active()
-            // Mirror the previous-agent rule above: empty drafts may use these keys for thread
-            // switching, but non-empty drafts keep them for expected word-wise cursor motion.
-            && self.chat_widget.composer_text_with_pending().is_empty()
-            && next_agent_shortcut_matches(key_event, allow_agent_word_motion_fallback)
-        {
-            if let Some(thread_id) = self
-                .adjacent_thread_id_with_backfill(app_server, AgentNavigationDirection::Next)
-                .await
-            {
-                let _ = self.select_agent_thread(tui, app_server, thread_id).await;
-            }
-            return;
         }
         if matches!(self.app_server_target, AppServerTarget::LocalDaemon { .. })
             && self.overlay.is_none()

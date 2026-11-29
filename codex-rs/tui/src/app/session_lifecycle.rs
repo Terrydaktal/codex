@@ -1187,7 +1187,6 @@ impl App {
         }
         self.retain_views_for_reset(destination.is_some());
         self.primary_thread_id = None;
-        self.last_subagent_backfill_attempt = None;
         self.primary_session_configured = None;
         self.pending_primary_events.clear();
         self.reconnect.startup_cloud_losses.clear();
@@ -2035,45 +2034,6 @@ impl App {
             completed: !had_read_error,
             refreshed_thread_ids,
         }
-    }
-
-    /// Returns the adjacent thread id for keyboard navigation, backfilling from the server if the
-    /// local cache has no neighbor.
-    ///
-    /// Tries the fast path first: ask `AgentNavigationState` directly. If it returns `None` (no
-    /// adjacent entry exists, typically because the cache was never populated with remote
-    /// subagents), performs a full `backfill_loaded_subagent_threads` and retries. This ensures the
-    /// first next/previous keypress in a resumed remote session discovers subagents on demand
-    /// without requiring the user to wait for a proactive fetch.
-    pub(super) async fn adjacent_thread_id_with_backfill(
-        &mut self,
-        app_server: &mut AppServerSession,
-        direction: AgentNavigationDirection,
-    ) -> Option<ThreadId> {
-        let current_thread = self.current_displayed_thread_id();
-        if let Some(thread_id) = self
-            .threads
-            .agent_navigation
-            .adjacent_thread_id(current_thread, direction)
-        {
-            return Some(thread_id);
-        }
-
-        let primary_thread_id = self.primary_thread_id?;
-        if self.last_subagent_backfill_attempt == Some(primary_thread_id) {
-            return None;
-        }
-
-        if self
-            .backfill_loaded_subagent_threads(app_server)
-            .await
-            .completed
-        {
-            self.last_subagent_backfill_attempt = Some(primary_thread_id);
-        }
-        self.threads
-            .agent_navigation
-            .adjacent_thread_id(self.current_displayed_thread_id(), direction)
     }
 
     pub(super) async fn resume_target_session(

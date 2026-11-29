@@ -75,6 +75,17 @@
   ],
   "behavior_contracts": [
     {
+      "id": "explicit-agent-selection-without-alt-arrow-cycling",
+      "owner": "codex-tui",
+      "contract": "Alt+Left/Right and legacy Option+b/f fallbacks must not select, discover or replay another agent, even with an empty composer and multiple loaded agents. Preserve normal composer word movement and explicit agent selection through the existing menus. Do not reserve or advertise the removed shortcuts.",
+      "tests": [
+        "alt_arrows_and_word_motion_fallbacks_do_not_switch_loaded_agents",
+        "alt_arrows_keep_word_movement_in_the_composer",
+        "picker_subtitle_does_not_advertise_agent_cycling",
+        "shortcut_overlay_keeps_agents_menu_without_agent_cycling"
+      ]
+    },
+    {
       "id": "pending-enter-message-recall",
       "owner": "codex-tui/codex-app-server/codex-core",
       "contract": "Shift+Left keeps editing the local Tab queue and can also recall the newest pending Enter prompt. turn/recallInput atomically removes only the identified buffered input in the expected thread/turn; it never interrupts work or undoes committed history. Restore text/images only after server confirmation, preserve drafts and thread navigation, and leave uncertain/failed recalls recoverable.",

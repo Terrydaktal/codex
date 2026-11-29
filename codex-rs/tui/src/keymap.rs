@@ -3189,8 +3189,6 @@ const MAIN_RESERVED_BINDINGS: &[(&str, KeyBinding)] = &[
         key_hint::shift(KeyCode::Tab),
     ),
     ("fixed.backtrack", key_hint::plain(KeyCode::Esc)),
-    ("fixed.previous_agent", key_hint::alt(KeyCode::Left)),
-    ("fixed.next_agent", key_hint::alt(KeyCode::Right)),
     ("fixed.slash_command", key_hint::plain(KeyCode::Char('/'))),
     ("fixed.shell_command", key_hint::plain(KeyCode::Char('!'))),
     ("fixed.file_paths", key_hint::plain(KeyCode::Char('@'))),

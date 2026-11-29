@@ -14,8 +14,6 @@ use crate::keymap::KeymapContext;
 use crate::keymap::KeymapContextSet;
 use crate::keymap::RuntimeKeymap;
 use crate::keymap::bindings_for_action;
-use crate::multi_agents::next_agent_shortcut;
-use crate::multi_agents::previous_agent_shortcut;
 use crate::shortcut_help::Group;
 use crate::shortcut_help::Shortcut;
 use crate::style::accent_color;
@@ -229,13 +227,6 @@ fn bindings(props: &FooterProps) -> [(&'static str, Vec<Entry>); 3] {
         Entry::hint(hints.reasoning_up, "More reasoning"),
         Entry::hint(hints.toggle_voice, "Voice"),
         Entry::hint(hints.agents, "Agents (empty prompt)"),
-        Entry::pair(
-            "Subagents (empty prompt)",
-            [
-                (previous_agent_shortcut(), "Previous subagent"),
-                (next_agent_shortcut(), "Next subagent"),
-            ],
-        ),
         Entry::hint(hints.focus_activity, "Inspect activity"),
         Entry::key(
             key_hint::ctrl(K::Char('c')),

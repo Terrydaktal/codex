@@ -1081,9 +1081,8 @@ async fn legacy_terminal_preserves_image_paste_without_reading_clipboard() -> Re
     Ok(())
 }
 
-#[cfg(target_os = "macos")]
 #[tokio::test]
-async fn legacy_terminal_preserves_agent_shortcuts_without_editor_word_bindings() -> Result<()> {
+async fn legacy_terminal_does_not_reserve_removed_agent_fallbacks() -> Result<()> {
     for mode in ['i', 'R'] {
         let (mut app, mut tui, mut app_server) = chord_app().await?;
         let mut config = TuiKeymap::default();

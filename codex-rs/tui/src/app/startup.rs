@@ -1217,7 +1217,6 @@ See the Codex keymap documentation for supported actions and examples."
             sidebar_press: None,
             task_usage_aggregation: TaskUsageAggregationState::default(),
             primary_thread_id: None,
-            last_subagent_backfill_attempt: None,
             primary_session_configured: None,
             pending_primary_events: VecDeque::new(),
             dynamic_tool_status_updates,

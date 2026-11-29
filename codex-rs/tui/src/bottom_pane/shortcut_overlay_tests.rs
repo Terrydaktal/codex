@@ -73,6 +73,17 @@ fn snapshot(name: &str, width: u16, height: Option<u16>, props: &FooterProps) {
 }
 
 #[test]
+fn shortcut_overlay_keeps_agents_menu_without_agent_cycling() {
+    let text = lines(&props(), 180)
+        .into_iter()
+        .map(|line| line.to_string())
+        .collect::<Vec<_>>()
+        .join("\n");
+    assert!(text.contains("Agents (empty prompt)"));
+    assert!(!text.contains("Subagents (empty prompt)"));
+}
+
+#[test]
 fn shortcut_overlay_uses_runtime_bindings_and_wsl_paste() {
     let mut props = props();
     props.is_task_running = false;

@@ -1,13 +1,12 @@
 //! Multi-agent picker navigation and labeling state for the TUI app.
 //!
 //! This module exists to keep the pure parts of multi-agent navigation out of [`crate::app::App`].
-//! It owns the stable spawn-order cache used by the `/subagents` picker, keyboard next/previous
-//! navigation, and the contextual footer label for the thread currently being watched.
+//! It owns the stable spawn-order cache used by the `/subagents` picker and the contextual footer
+//! label for the thread currently being watched.
 //!
 //! Responsibilities here are intentionally narrow:
 //! - remember picker entries and their first-seen order
 //! - remember which V2 child threads are owned by their parent agent
-//! - answer traversal questions like "what is the next thread?"
 //! - derive user-facing picker/footer text from cached thread metadata
 //!
 //! Responsibilities that stay in `App`:
@@ -16,17 +15,14 @@
 //! - mutating UI state such as switching threads or updating the footer widget
 //!
 //! The key invariant is that traversal follows first-seen spawn order rather than thread-id sort
-//! order. Once a thread id is observed it keeps its place in the cycle even if the entry is later
+//! order. Once a thread id is observed it keeps its place in the picker even if the entry is later
 //! updated or marked closed.
 
 use crate::multi_agents::AgentPickerThreadEntry;
 use crate::multi_agents::SubAgentActivityDisplay;
 use crate::multi_agents::format_agent_picker_item_name;
-use crate::multi_agents::next_agent_shortcut;
-use crate::multi_agents::previous_agent_shortcut;
 use codex_app_server_protocol::ServerNotification;
 use codex_protocol::ThreadId;
-use ratatui::text::Span;
 use std::collections::HashMap;
 use std::collections::HashSet;
 use uuid::Uuid;
@@ -44,7 +40,7 @@ use uuid::Uuid;
 pub(crate) struct AgentNavigationState {
     /// Latest picker metadata for each tracked thread id.
     threads: HashMap<ThreadId, AgentPickerThreadEntry>,
-    /// First-seen order for keyboard cycling. The picker groups waiting threads first.
+    /// Stable first-seen traversal order for picker rows.
     order: Vec<ThreadId>,
     /// Threads with observed terminal liveness that must not be revived by delayed activity.
     stopped_threads: HashSet<ThreadId>,
@@ -59,15 +55,6 @@ pub(crate) struct AgentNavigationState {
     pub(super) picker_refresh: Option<AgentPickerRefreshState>,
     /// Ancestry discovery is queued or needed for a child observed while parked.
     pub(super) needs_discovery: bool,
-}
-
-/// Direction of keyboard traversal through the first-seen order.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub(crate) enum AgentNavigationDirection {
-    /// Move toward the entry that was seen earlier in spawn order, wrapping at the front.
-    Previous,
-    /// Move toward the entry that was seen later in spawn order, wrapping at the end.
-    Next,
 }
 
 #[derive(Clone, Copy)]
@@ -389,36 +376,6 @@ impl AgentNavigationState {
             .collect()
     }
 
-    /// Returns the adjacent thread id for keyboard navigation in stable spawn order.
-    ///
-    /// The caller must pass the thread whose transcript is actually being shown to the user, not
-    /// just whichever thread bookkeeping most recently marked active. If the wrong current thread
-    /// is supplied, next/previous navigation will jump in a way that feels nondeterministic even
-    /// though the cache itself is correct.
-    pub(crate) fn adjacent_thread_id(
-        &self,
-        current_displayed_thread_id: Option<ThreadId>,
-        direction: AgentNavigationDirection,
-    ) -> Option<ThreadId> {
-        let current_thread_id = current_displayed_thread_id?;
-        let current_idx = self
-            .order
-            .iter()
-            .position(|thread_id| *thread_id == current_thread_id)?;
-        (1..self.order.len()).find_map(|offset| {
-            let idx = match direction {
-                AgentNavigationDirection::Next => (current_idx + offset) % self.order.len(),
-                AgentNavigationDirection::Previous => {
-                    (current_idx + self.order.len() - offset) % self.order.len()
-                }
-            };
-            let thread_id = self.order[idx];
-            (self.threads.contains_key(&thread_id)
-                && !self.picker_excluded_threads.contains(&thread_id))
-            .then_some(thread_id)
-        })
-    }
-
     /// Derives the contextual footer label for the currently displayed thread.
     ///
     /// This intentionally returns `None` until there is more than one tracked thread so
@@ -462,17 +419,9 @@ impl AgentNavigationState {
         )
     }
 
-    /// Builds the `/subagents` picker subtitle from the same canonical bindings used by key handling.
-    ///
-    /// Keeping this text derived from the actual shortcut helpers prevents the picker copy from
-    /// drifting if the bindings ever change on one platform.
+    /// Describe explicit agent selection without advertising removed cycling shortcuts.
     pub(crate) fn picker_subtitle() -> String {
-        let previous: Span<'static> = previous_agent_shortcut().into();
-        let next: Span<'static> = next_agent_shortcut().into();
-        format!(
-            "Select an agent to watch. {} previous, {} next.",
-            previous.content, next.content
-        )
+        "Select an agent to watch.".to_string()
     }
 
     #[cfg(test)]
@@ -584,22 +533,8 @@ mod tests {
     }
 
     #[test]
-    fn adjacent_thread_id_wraps_in_spawn_order() {
-        let (state, main_thread_id, first_agent_id, second_agent_id) = populated_state();
-
-        assert_eq!(
-            state.adjacent_thread_id(Some(second_agent_id), AgentNavigationDirection::Next),
-            Some(main_thread_id)
-        );
-        assert_eq!(
-            state.adjacent_thread_id(Some(second_agent_id), AgentNavigationDirection::Previous),
-            Some(first_agent_id)
-        );
-        assert_eq!(
-            state.adjacent_thread_id(Some(main_thread_id), AgentNavigationDirection::Previous),
-            Some(second_agent_id)
-        );
-
+    fn hidden_agents_are_excluded_from_path_backed_picker_entries() {
+        let (state, main_thread_id, first_agent_id, _) = populated_state();
         let mut state = state;
         state.set_agent_path(first_agent_id, Some("/root/first".to_string()));
         state.set_picker_thread_visibility(first_agent_id, AgentPickerThreadVisibility::Hidden);
@@ -611,13 +546,11 @@ mod tests {
     }
 
     #[test]
-    fn picker_subtitle_mentions_shortcuts() {
-        let previous: Span<'static> = previous_agent_shortcut().into();
-        let next: Span<'static> = next_agent_shortcut().into();
-        let subtitle = AgentNavigationState::picker_subtitle();
-
-        assert!(subtitle.contains(previous.content.as_ref()));
-        assert!(subtitle.contains(next.content.as_ref()));
+    fn picker_subtitle_does_not_advertise_agent_cycling() {
+        assert_eq!(
+            AgentNavigationState::picker_subtitle(),
+            "Select an agent to watch."
+        );
     }
 
     #[test]
