@@ -87,6 +87,17 @@
       ]
     },
     {
+      "id": "remote-compaction-response-accounting",
+      "owner": "codex-core",
+      "contract": "Record returned usage before a compaction result can be discarded, using the model and service tier sent on the request. Attribute late responses to their originating turn without resetting foreground totals or treating incomplete compaction as successful.",
+      "tests": [
+        "foreground_compaction_keeps_initial_model_and_current_service_tier",
+        "collect_background_incomplete_does_not_publish_foreground_usage",
+        "response_usage_preserves_totals_when_background_and_foreground_turns_interleave",
+        "async_compaction_reuses_pending_work"
+      ]
+    },
+    {
       "id": "pending-enter-message-recall",
       "owner": "codex-tui/codex-app-server/codex-core",
       "contract": "Shift+Left keeps editing the local Tab queue and can also recall the newest pending Enter prompt. turn/recallInput atomically removes only the identified buffered input in the expected thread/turn; it never interrupts work or undoes committed history. Restore text/images only after server confirmation, preserve drafts and thread navigation, and leave uncertain/failed recalls recoverable.",

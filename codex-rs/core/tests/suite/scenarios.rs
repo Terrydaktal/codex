@@ -5769,9 +5769,21 @@ async fn async_compaction_reuses_pending_work(
             })
             .expect("persisted usage")
     };
-    assert!(history.items.iter().all(|item| !matches!(item,
-        RolloutItem::TokenUsageRecord(record) if record.response_id == "background"
-    )));
+    // A completed response is billable even if its result is invalid, stale or unused.
+    let background_usage = history
+        .items
+        .iter()
+        .filter_map(|item| match item {
+            RolloutItem::TokenUsageRecord(record) if record.response_id == "background" => {
+                Some(record.usage.total_tokens)
+            }
+            _ => None,
+        })
+        .collect::<Vec<_>>();
+    assert_eq!(
+        background_usage,
+        if has_background { vec![3_000] } else { vec![] }
+    );
     if let Some(accounting) = accounting {
         let reports = accounting.reports.lock().expect("usage reports");
         let charged_turns: Vec<_> = reports
@@ -5826,13 +5838,18 @@ async fn async_compaction_reuses_pending_work(
             continuation.thread_token_usage.total_tokens,
         ),
         if over_budget {
-            (12_010, 14_010)
+            (12_010, 17_010)
         } else if manual {
-            (3_000, seed_tokens + if succeeds { 3_000 } else { 6_000 })
+            (
+                3_000,
+                seed_tokens
+                    + if succeeds { 3_000 } else { 6_000 }
+                    + if has_background { 3_000 } else { 0 },
+            )
         } else if succeeds {
-            (94_000, 164_000)
+            (94_000, 167_000)
         } else {
-            (97_000, 167_000)
+            (97_000, 170_000)
         },
     );
 

@@ -40,6 +40,7 @@ use crate::session::RequestEffortUsage;
 use crate::session::SamplingInterrupt;
 use crate::session::session::Session;
 use crate::session::step_context::StepContext;
+use crate::session::step_settings::ResolvedStepSettings;
 use crate::session::turn_context::TurnContext;
 use codex_analytics::CompactionImplementation;
 use codex_analytics::CompactionPhase;
@@ -304,6 +305,18 @@ struct RemoteCompactionV2Output {
     token_usage: Option<TokenUsage>,
 }
 
+fn foreground_compaction_settings(
+    initial: &ResolvedStepSettings,
+    step: &ResolvedStepSettings,
+) -> ResolvedStepSettings {
+    // Foreground compaction keeps the turn's pinned model and effort, but the
+    // service tier follows the current step. Use one snapshot for the request
+    // and its usage record so a live tier change is attributed correctly.
+    let mut settings = initial.clone();
+    settings.service_tier.clone_from(&step.service_tier);
+    settings
+}
+
 async fn run_remote_compaction_request_v2(
     request: &mut crate::hook_runtime::sampling::SamplingRequest,
     sess: &Arc<Session>,
@@ -348,6 +361,7 @@ async fn run_remote_compaction_request_v2(
             return collect_compaction_output(
                 sess,
                 turn_context,
+                settings,
                 stream,
                 CompactionRequestKind::Background {
                     cancellation: &cancellation,
@@ -358,7 +372,8 @@ async fn run_remote_compaction_request_v2(
         }
         CompactionRequestTransport::Foreground(client_session, phase) => (client_session, *phase),
     };
-    let settings = &turn_context.initial_settings;
+    let settings =
+        foreground_compaction_settings(&turn_context.initial_settings, &step_context.settings);
     let mut retry_state = ResponsesStreamRetryState::default();
     let cancellation = &step_context.turn_cancellation;
     let interrupt_request = cancellation.child_token();
@@ -371,10 +386,10 @@ async fn run_remote_compaction_request_v2(
             &turn_context.session_telemetry,
             SamplingOptions {
                 reasoning_effort: sess
-                    .reasoning_effort_for_request(settings, RequestEffortUsage::Compaction)
+                    .reasoning_effort_for_request(&settings, RequestEffortUsage::Compaction)
                     .await,
                 reasoning_summary: settings.reasoning_summary,
-                service_tier: step_context.settings.service_tier.clone(),
+                service_tier: settings.service_tier.clone(),
             },
             responses_metadata,
             &trace,
@@ -399,6 +414,7 @@ async fn run_remote_compaction_request_v2(
                 collect_compaction_output(
                     sess,
                     turn_context,
+                    &settings,
                     stream,
                     CompactionRequestKind::Foreground(cancellation),
                 )
@@ -438,6 +454,7 @@ async fn run_remote_compaction_request_v2(
 async fn collect_compaction_output(
     sess: &Session,
     turn_context: &TurnContext,
+    settings: &ResolvedStepSettings,
     mut stream: SamplingStream,
     request_kind: CompactionRequestKind<'_>,
 ) -> CodexResult<RemoteCompactionV2Output> {
@@ -470,6 +487,13 @@ async fn collect_compaction_output(
                             if let (Some(id), Some(tokens)) =
                                 (&incomplete.response_id, &incomplete.token_usage)
                             {
+                                sess.persist_response_token_usage(
+                                    turn_context,
+                                    Some(settings),
+                                    id,
+                                    tokens,
+                                )
+                                .await;
                                 sess.forward_guardian_usage(
                                     turn_context,
                                     model,
@@ -491,7 +515,7 @@ async fn collect_compaction_output(
                         CompactionRequestKind::Foreground(_) => {
                             sess.record_incomplete_response_usage(
                                 turn_context,
-                                /*sampling_settings*/ None,
+                                Some(settings),
                                 incomplete,
                                 hook_output,
                             )
@@ -527,7 +551,7 @@ async fn collect_compaction_output(
                     CompactionRequestKind::Foreground(_) => {
                         sess.record_observed_response_completed(
                             turn_context,
-                            /*sampling_settings*/ None,
+                            Some(settings),
                             &response_id,
                             usage.provider.as_ref(),
                             usage_metadata.as_ref(),
@@ -537,6 +561,13 @@ async fn collect_compaction_output(
                     CompactionRequestKind::Background { model, .. } => {
                         // Count the request even if its summary is never installed.
                         if let Some(tokens) = &usage.provider {
+                            sess.persist_response_token_usage(
+                                turn_context,
+                                Some(settings),
+                                &response_id,
+                                tokens,
+                            )
+                            .await;
                             sess.forward_guardian_usage(
                                 turn_context,
                                 model,
@@ -1660,6 +1691,7 @@ mod tests {
         let result = collect_compaction_output(
             &reviewer,
             &turn,
+            &turn.initial_settings,
             response_stream(vec![terminal]),
             CompactionRequestKind::Background {
                 cancellation: &CancellationToken::new(),
@@ -1730,6 +1762,7 @@ mod tests {
         let result = collect_compaction_output(
             &sess,
             &turn_context,
+            &turn_context.initial_settings,
             stream,
             if background {
                 CompactionRequestKind::Background {
@@ -1821,7 +1854,8 @@ mod tests {
         } else {
             CompactionRequestKind::Foreground(&cancellation)
         };
-        let result = collect_compaction_output(&sess, &turn, stream, kind).await;
+        let result =
+            collect_compaction_output(&sess, &turn, &turn.initial_settings, stream, kind).await;
         let error = result.err().expect("no installable summary");
         if interrupted && !background {
             assert!(matches!(error.details(), CodexErrorDetails::TurnAborted));
@@ -1887,6 +1921,7 @@ mod tests {
         let output = collect_compaction_output(
             &sess,
             &turn_context,
+            &turn_context.initial_settings,
             stream,
             CompactionRequestKind::Foreground(&CancellationToken::new()),
         )

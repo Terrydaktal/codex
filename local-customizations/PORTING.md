@@ -218,6 +218,19 @@ separate “More reasoning” submenu. Advanced choices still route through the
 advanced-reasoning action so warnings, plan-mode scope, and persistence remain
 unchanged.
 
+## Remote compaction response accounting
+
+Log usage from the originating request before budget or output validation can
+discard a completed response. Record an incomplete response when the server
+returns both an ID and usage, without treating it as a successful compaction.
+Background requests use their captured settings; foreground requests keep the
+pinned model and effort while using the current step's service tier.
+
+Keep turn counters keyed by the originating turn. A late background response
+must contribute to the thread total without resetting a newer turn's subtotal.
+The interleaving test and async-compaction scenarios check both the incremental
+records and the cumulative totals.
+
 ## Pending Enter message recall
 
 Shift+Left (the configurable `chat.edit_queued_message` action) first edits the

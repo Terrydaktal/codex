@@ -6,6 +6,7 @@ use codex_protocol::models::BaseInstructionsProvenance;
 use codex_protocol::models::ResponseItem;
 use codex_protocol::openai_models::ReasoningEffort;
 use std::collections::BTreeSet;
+use std::collections::HashMap;
 use std::collections::HashSet;
 use std::collections::VecDeque;
 use std::sync::Arc;
@@ -23,7 +24,6 @@ use crate::session::PreviousTurnSettings;
 use crate::session::session::SessionConfiguration;
 use crate::session::startup_prewarm::SessionStartupPrewarmHandle;
 use crate::session::time_reminder::CurrentTimeReminderState;
-use crate::session::turn_context::TurnContext;
 use codex_history::ResponseItemEnvelope;
 use codex_history::TurnAttribution;
 use codex_protocol::SessionId;
@@ -96,6 +96,9 @@ pub(crate) struct SessionState {
     pub(crate) history_reset: CancellationToken,
     pub(crate) latest_rate_limits: Option<RateLimitSnapshot>,
     pub(crate) latest_token_usage_record: Option<TokenUsageRecord>,
+    // Background responses can finish after a newer turn has started. Keep counters
+    // per originating turn rather than treating response arrival order as turn order.
+    turn_token_usage: HashMap<String, TokenUsage>,
     pub(crate) mcp_dependency_prompted: HashSet<String>,
     /// Settings used by the latest regular user turn, used for turn-to-turn
     /// model/realtime handling on subsequent regular turns (including full-context
@@ -171,6 +174,7 @@ impl SessionState {
             latest_rate_limits: None,
             latest_token_usage_record: None,
             last_sampling_cot_removed: None,
+            turn_token_usage: HashMap::new(),
             mcp_dependency_prompted: HashSet::new(),
             previous_turn_settings: None,
             last_started_turn_id: None,
@@ -287,13 +291,19 @@ impl SessionState {
             usage,
         } = params;
         let mut turn_token_usage = self
-            .latest_token_usage_record
-            .as_ref()
-            .filter(|record| record.turn_id == turn.sub_id)
-            .map_or_else(TokenUsage::default, |record| {
-                record.turn_token_usage.clone()
-            });
+            .turn_token_usage
+            .get(turn_id)
+            .cloned()
+            .or_else(|| {
+                self.latest_token_usage_record
+                    .as_ref()
+                    .filter(|record| record.turn_id == turn_id)
+                    .map(|record| record.turn_token_usage.clone())
+            })
+            .unwrap_or_default();
         turn_token_usage.add_assign(usage);
+        self.turn_token_usage
+            .insert(turn_id.to_owned(), turn_token_usage.clone());
         let mut thread_token_usage = self
             .latest_token_usage_record
             .as_ref()
@@ -303,7 +313,7 @@ impl SessionState {
         thread_token_usage.add_assign(usage);
         let record = TokenUsageRecord {
             thread_id,
-            turn_id: turn.sub_id.clone(),
+            turn_id: turn_id.to_owned(),
             session_id,
             root_turn_id,
             response_id: response_id.to_string(),

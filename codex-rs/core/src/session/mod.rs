@@ -6232,6 +6232,20 @@ impl Session {
         let Some(usage) = usage else {
             return;
         };
+        let record = self.persist_response_token_usage(turn_context, sampling_settings, response_id, usage).await;
+        if let Some(model) = &record.model {
+            self.forward_guardian_usage(turn_context, model, response_id, usage, incomplete_error)
+                .await;
+        }
+    }
+
+    pub(crate) async fn persist_response_token_usage(
+        &self,
+        turn_context: &TurnContext,
+        sampling_settings: Option<&ResolvedStepSettings>,
+        response_id: &str,
+        usage: &TokenUsage,
+    ) -> codex_protocol::protocol::TokenUsageRecord {
         let record = self
             .state
             .lock()
@@ -6252,12 +6266,9 @@ impl Session {
                     }),
                 usage,
             });
-        if let Some(model) = &record.model {
-            self.forward_guardian_usage(turn_context, model, response_id, usage, incomplete_error)
-                .await;
-        }
-        self.persist_rollout_items(&[RolloutItem::TokenUsageRecord(record)])
+        self.persist_rollout_items(&[RolloutItem::TokenUsageRecord(record.clone())])
             .await;
+        record
     }
 
     pub(crate) async fn forward_guardian_usage(

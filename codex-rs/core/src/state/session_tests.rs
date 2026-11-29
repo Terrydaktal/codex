@@ -73,6 +73,51 @@ async fn record_token_usage_continues_restored_totals() {
 }
 
 #[tokio::test]
+async fn response_usage_preserves_totals_when_background_and_foreground_turns_interleave() {
+    let thread_id = ThreadId::new();
+    let session_id = SessionId::from(ThreadId::new());
+    let usage = |total_tokens| TokenUsage {
+        total_tokens,
+        ..TokenUsage::default()
+    };
+    let mut state = SessionState::new(make_session_configuration_for_tests().await);
+    let mut actual = Vec::new();
+    let mut expected = Vec::new();
+    for (turn_id, response_id, tokens, turn_tokens, thread_tokens) in [
+        ("turn-a", "seed", 100, 100, 100),
+        ("turn-b", "foreground", 20, 20, 120),
+        ("turn-a", "background", 5, 105, 125),
+        ("turn-b", "continuation", 30, 50, 155),
+    ] {
+        actual.push(state.record_token_usage(RecordTokenUsageParams {
+            thread_id,
+            turn_id,
+            session_id,
+            root_turn_id: turn_id.to_string(),
+            response_id,
+            account_id: Some("account"),
+            model: "gpt-6.2-sol",
+            service_tier: None,
+            usage: &usage(tokens),
+        }));
+        expected.push(TokenUsageRecord {
+            thread_id,
+            turn_id: turn_id.to_string(),
+            session_id,
+            root_turn_id: turn_id.to_string(),
+            response_id: response_id.to_string(),
+            account_id: Some("account".to_string()),
+            model: Some("gpt-6.2-sol".to_string()),
+            service_tier: None,
+            usage: usage(tokens),
+            turn_token_usage: usage(turn_tokens),
+            thread_token_usage: usage(thread_tokens),
+        });
+    }
+    assert_eq!(actual, expected);
+}
+
+#[tokio::test]
 // Verifies connector merging deduplicates repeated IDs.
 async fn merge_connector_selection_deduplicates_entries() {
     let session_configuration = make_session_configuration_for_tests().await;
