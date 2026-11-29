@@ -204,11 +204,14 @@ Keep both focused regressions in `app/task_usage_aggregation_tests.rs` and
 ## Model credit rates and reasoning picker
 
 The runtime and bootstrap script use the published GPT-6 credit rates per
-million tokens: Astra `250/25/1250`, Sol `50/5/250`, and Luna
+million tokens: GPT-6.2 and GPT-6.3 Astra `200/10/1000`, GPT-6 Astra `250/25/1250`,
+GPT-6.1 and GPT-6.2 Sol `50/2.5/250`, GPT-6 Sol `50/5/250`, and GPT-6 Luna
 `2.5/0.25/12.5` for uncached input, cached input, and output respectively.
+These are Standard-tier estimates, not server billing.
 Keep GPT-5.6 mappings separate so historical rollouts retain the rates that
 applied to their recorded model IDs. The exact-rate regressions live in
-`chatwidget/task_usage_tests.rs`.
+`chatwidget/task_usage_tests.rs`; `scripts/test_bootstrap_model_rates.py` also
+exercises real reconciliation, response deduplication and account isolation.
 
 The normal reasoning picker contains Max and Ultra directly; do not restore a
 separate “More reasoning” submenu. Advanced choices still route through the

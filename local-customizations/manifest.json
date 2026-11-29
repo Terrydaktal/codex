@@ -35,6 +35,7 @@
     "local-customizations/manifest.json",
     "scripts/port-local-customizations.py",
     "scripts/bootstrap-weekly-task-usage.sh",
+    "scripts/test_bootstrap_model_rates.py",
     "codex-rs/app-server/src/request_processors_tests.rs",
     "codex-rs/app-server/src/request_processors/resume_history_cache.rs",
     "codex-rs/app-server/src/request_processors/resume_history_cache_tests.rs",

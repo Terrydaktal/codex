@@ -5,6 +5,7 @@ fn task_usage_lines_show_colored_task_summary() {
     let usage = TokenUsage {
         input_tokens: 12_726_447,
         cached_input_tokens: 12_393_984,
+        cache_write_input_tokens: 0,
         output_tokens: 22_477,
         reasoning_output_tokens: 10_418,
         total_tokens: 12_748_924,
@@ -121,6 +122,7 @@ fn token_percentage_breakdown_sums_to_displayed_total() {
     let usage = TokenUsage {
         input_tokens: 12_726_447,
         cached_input_tokens: 12_393_984,
+        cache_write_input_tokens: 0,
         output_tokens: 22_477,
         reasoning_output_tokens: 10_418,
         total_tokens: 12_748_924,
@@ -137,6 +139,7 @@ fn token_usage_delta_clamps_each_counter_at_zero() {
     let start = TokenUsage {
         input_tokens: 100,
         cached_input_tokens: 50,
+        cache_write_input_tokens: 5,
         output_tokens: 30,
         reasoning_output_tokens: 20,
         total_tokens: 130,
@@ -144,6 +147,7 @@ fn token_usage_delta_clamps_each_counter_at_zero() {
     let end = TokenUsage {
         input_tokens: 90,
         cached_input_tokens: 75,
+        cache_write_input_tokens: 7,
         output_tokens: 45,
         reasoning_output_tokens: 25,
         total_tokens: 135,
@@ -154,6 +158,7 @@ fn token_usage_delta_clamps_each_counter_at_zero() {
         TokenUsage {
             input_tokens: 0,
             cached_input_tokens: 25,
+            cache_write_input_tokens: 2,
             output_tokens: 15,
             reasoning_output_tokens: 5,
             total_tokens: 5,
@@ -171,6 +176,7 @@ fn weekly_limit_used_percent_uses_model_credit_rates() {
     let usage = TokenUsage {
         input_tokens: 337_141,
         cached_input_tokens: 329_216,
+        cache_write_input_tokens: 0,
         output_tokens: 578,
         reasoning_output_tokens: 162,
         total_tokens: 337_719,
@@ -185,6 +191,10 @@ fn weekly_limit_used_percent_uses_model_credit_rates() {
         Some(0.161_987_407_407_407_4)
     );
     assert_eq!(
+        weekly_limit_used_percent("gpt-6.2-astra", &usage),
+        Some(0.202_042_962_962_962_96)
+    );
+    assert_eq!(
         weekly_limit_used_percent("gpt-6-astra", &usage),
         Some(0.404_968_518_518_518_5)
     );
@@ -197,6 +207,10 @@ fn weekly_limit_used_percent_uses_model_credit_rates() {
         Some(0.050_510_740_740_740_74)
     );
     assert_eq!(
+        weekly_limit_used_percent("gpt-6.2-sol", &usage),
+        Some(0.050_510_740_740_740_74)
+    );
+    assert_eq!(
         weekly_limit_used_percent("gpt-6-luna", &usage),
         Some(0.004_049_685_185_185_185)
     );
@@ -204,6 +218,18 @@ fn weekly_limit_used_percent_uses_model_credit_rates() {
 
 #[test]
 fn model_credit_rates_cover_supported_models() {
+    assert_eq!(
+        model_credit_rates("gpt-6.3-astra"),
+        model_credit_rates("gpt-6.2-astra"),
+    );
+    assert_eq!(
+        model_credit_rates("gpt-6.2-astra"),
+        Some(ModelCreditRates {
+            uncached_input: 200.0,
+            cached_input: 10.0,
+            output: 1_000.0,
+        })
+    );
     assert_eq!(
         model_credit_rates("gpt-6-astra"),
         Some(ModelCreditRates {

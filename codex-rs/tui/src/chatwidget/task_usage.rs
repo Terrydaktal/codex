@@ -407,6 +407,8 @@ fn response_usage_event_id(thread_id: &str, turn_id: &str, total_usage: &TokenUs
     )
 }
 
+// Standard Codex credits per million tokens: https://learn.chatgpt.com/docs/pricing#token-rates
+// Keep in sync with model_rate in scripts/bootstrap-weekly-task-usage.sh.
 fn model_credit_rates(model: &str) -> Option<ModelCreditRates> {
     let model = model.to_ascii_lowercase();
     if model.contains("gpt-5.4-mini") {
@@ -415,13 +417,19 @@ fn model_credit_rates(model: &str) -> Option<ModelCreditRates> {
             cached_input: 1.875,
             output: 113.0,
         })
+    } else if model.contains("gpt-6.3-astra") || model.contains("gpt-6.2-astra") {
+        Some(ModelCreditRates {
+            uncached_input: 200.0,
+            cached_input: 10.0,
+            output: 1_000.0,
+        })
     } else if model.contains("gpt-6-astra") {
         Some(ModelCreditRates {
             uncached_input: 250.0,
             cached_input: 25.0,
             output: 1_250.0,
         })
-    } else if model.contains("gpt-6.1-sol") {
+    } else if model.contains("gpt-6.1-sol") || model.contains("gpt-6.2-sol") {
         Some(ModelCreditRates {
             uncached_input: 50.0,
             cached_input: 2.5,
@@ -466,6 +474,8 @@ fn token_usage_delta(start: &TokenUsage, end: &TokenUsage) -> TokenUsage {
     TokenUsage {
         input_tokens: (end.input_tokens - start.input_tokens).max(0),
         cached_input_tokens: (end.cached_input_tokens - start.cached_input_tokens).max(0),
+        cache_write_input_tokens: (end.cache_write_input_tokens - start.cache_write_input_tokens)
+            .max(0),
         output_tokens: (end.output_tokens - start.output_tokens).max(0),
         reasoning_output_tokens: (end.reasoning_output_tokens - start.reasoning_output_tokens)
             .max(0),
@@ -478,6 +488,9 @@ fn token_usage_add_assign(total: &mut TokenUsage, contribution: &TokenUsage) {
     total.cached_input_tokens = total
         .cached_input_tokens
         .saturating_add(contribution.cached_input_tokens);
+    total.cache_write_input_tokens = total
+        .cache_write_input_tokens
+        .saturating_add(contribution.cache_write_input_tokens);
     total.output_tokens = total
         .output_tokens
         .saturating_add(contribution.output_tokens);
@@ -717,6 +730,7 @@ pub(super) fn task_usage_lines_from_summary(summary: &TaskUsageSummaryEvent) -> 
         &TokenUsage {
             input_tokens: summary.input_tokens,
             cached_input_tokens: summary.cached_input_tokens,
+            cache_write_input_tokens: 0,
             output_tokens: summary.output_tokens,
             reasoning_output_tokens: summary.reasoning_output_tokens,
             total_tokens: summary.total_tokens,

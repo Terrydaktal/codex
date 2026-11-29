@@ -216,7 +216,7 @@ if [[ "$account_scope_suffix" == "unknown" ]]; then
 	ledger_path="$CODEX_HOME/task_usage_weekly.json"
 fi
 lock_path="${ledger_path%.json}.lock"
-if ((!DRY_RUN)); then
+if ((! DRY_RUN)); then
 	command -v flock >/dev/null || {
 		echo "flock is required for shared ledger updates" >&2
 		exit 1
@@ -489,6 +489,8 @@ metrics=$(
             if (current < previous) return 0
             return current - previous
         }
+	        # Standard credits per million tokens: https://learn.chatgpt.com/docs/pricing#token-rates
+	        # Keep in sync with model_credit_rates in the TUI task usage code.
 	        function model_rate(model, field) {
 	            model = tolower(model)
 	            if (model ~ /gpt-5\.4-mini/) {
@@ -496,12 +498,17 @@ metrics=$(
 	                if (field == "cached") return 1.875
 	                return 113
 	            }
+	            if (model ~ /gpt-6\.[23]-astra/) {
+	                if (field == "uncached") return 200
+	                if (field == "cached") return 10
+	                return 1000
+	            }
 	            if (model ~ /gpt-6-astra/) {
 	                if (field == "uncached") return 250
 	                if (field == "cached") return 25
 	                return 1250
 	            }
-	            if (model ~ /gpt-6\.1-sol/) {
+	            if (model ~ /gpt-6\.[12]-sol/) {
 	                if (field == "uncached") return 50
 	                if (field == "cached") return 2.5
 	                return 250
