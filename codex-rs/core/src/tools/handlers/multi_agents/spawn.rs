@@ -63,6 +63,16 @@ async fn handle_spawn_agent(
     let turn = &step_context.turn;
     let arguments = function_arguments(payload)?;
     let args: SpawnAgentArgs = parse_arguments(&arguments)?;
+    let fork_mode = match (args.fork_context, args.fork_recent_context) {
+        (false, false) => None,
+        (true, false) => Some(SpawnAgentForkMode::FullHistory),
+        (false, true) => Some(SpawnAgentForkMode::RecentContext),
+        (true, true) => {
+            return Err(FunctionCallError::RespondToModel(
+                "Choose either fork_context or fork_recent_context, not both.".to_string(),
+            ));
+        }
+    };
     let role_name = args
         .agent_type
         .as_deref()
@@ -87,7 +97,7 @@ async fn handle_spawn_agent(
         step_context.as_ref(),
         SpawnConfigOptions {
             version: SpawnConfigVersion::V1,
-            full_history_fork: args.fork_context,
+            full_history_fork: fork_mode.is_some(),
             role_name,
             model: args.model.as_deref(),
             reasoning_effort: args.reasoning_effort.clone(),
@@ -114,7 +124,6 @@ async fn handle_spawn_agent(
         )
         .await;
     let config = prepared.config;
-    let fork_mode = args.fork_context.then_some(SpawnAgentForkMode::FullHistory);
     let result = session
         .services
         .agent_control
@@ -242,6 +251,8 @@ struct SpawnAgentArgs {
     service_tier: Option<String>,
     #[serde(default)]
     fork_context: bool,
+    #[serde(default)]
+    fork_recent_context: bool,
 }
 
 #[derive(Debug, Serialize)]

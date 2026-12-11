@@ -173,7 +173,7 @@ pub(crate) async fn prepare(
         step_context,
         SpawnConfigOptions {
             version: SpawnConfigVersion::V2,
-            full_history_fork: matches!(fork_mode, Some(SpawnAgentForkMode::FullHistory)),
+            full_history_fork: fork_mode.is_some(),
             role_name,
             model: model.as_deref(),
             reasoning_effort,
@@ -196,36 +196,35 @@ pub(crate) async fn prepare(
         agent_nickname: None,
         agent_role: prepared.role_name,
     });
-    let multi_agent_v2_usage_hints = if matches!(fork_mode, Some(SpawnAgentForkMode::FullHistory))
-        && turn.multi_agent_version.uses_v2_runtime()
-    {
-        let child_model_info = match config.model.as_deref() {
-            Some(model) if model != turn.model_info().slug => Some(
+    let multi_agent_v2_usage_hints =
+        if fork_mode.is_some() && turn.multi_agent_version.uses_v2_runtime() {
+            let child_model_info = match config.model.as_deref() {
+                Some(model) if model != turn.model_info().slug => Some(
+                    session
+                        .services
+                        .models_manager
+                        .get_model_info(model, &config.to_models_manager_config())
+                        .await,
+                ),
+                _ => None,
+            };
+            let child_multi_agent_messages = ResolvedMultiAgentMessages::for_roles(
+                turn.multi_agent_version,
+                Some(child_model_info.as_ref().unwrap_or(turn.model_info())),
+            );
+            Some(resolve_usage_hints(
+                &config.multi_agent_v2,
+                child_multi_agent_messages,
+                !config.update_plan_enabled && config.model_catalog.is_none(),
                 session
                     .services
-                    .models_manager
-                    .get_model_info(model, &config.to_models_manager_config())
-                    .await,
-            ),
-            _ => None,
+                    .local_agent_runtime
+                    .subagent_limit_override(),
+                config.features.enabled(Feature::ConfigTools),
+            ))
+        } else {
+            None
         };
-        let child_multi_agent_messages = ResolvedMultiAgentMessages::for_roles(
-            turn.multi_agent_version,
-            Some(child_model_info.as_ref().unwrap_or(turn.model_info())),
-        );
-        Some(resolve_usage_hints(
-            &config.multi_agent_v2,
-            child_multi_agent_messages,
-            !config.update_plan_enabled && config.model_catalog.is_none(),
-            session
-                .services
-                .local_agent_runtime
-                .subagent_limit_override(),
-            config.features.enabled(Feature::ConfigTools),
-        ))
-    } else {
-        None
-    };
     Ok((
         ChildSpawnSettings {
             config,

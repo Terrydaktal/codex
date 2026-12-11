@@ -200,6 +200,20 @@ regression test lives in `codex-rs/rollout/src/recorder_tests.rs`. When porting,
 run the `codex-rollout` tests and the focused embedded/remote history-mode TUI
 tests before rebuilding Codex.
 
+## Subagent history inheritance
+
+Both spawn APIs default to a fresh agent with a short task brief. For context
+inheritance, V1 supports `fork_recent_context: true` and V2 supports
+`fork_turns: "recent"`. Recent inheritance reads at most the last 8 MiB of the
+live JSONL rollout and requires a usable compaction checkpoint. It never falls
+back to reading the rest of the file. Explicit full forks
+(`fork_context: true` / `fork_turns: "all"`) are refused for large local
+rollouts. Both paths check the serialized inherited history before creating a
+child. On refusal, send a short brief instead.
+
+Keep the fork-budget regressions in `codex-core` when porting. This policy
+neither changes parent history mode nor compresses or migrates old logs.
+
 ## Multi-agent task usage
 
 The task summary belongs to the primary turn, but app-server token-usage

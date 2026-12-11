@@ -241,18 +241,21 @@ impl SpawnAgentArgs {
             .as_deref()
             .map(str::trim)
             .filter(|fork_turns| !fork_turns.is_empty())
-            .unwrap_or("all");
+            .unwrap_or("none");
 
         if fork_turns.eq_ignore_ascii_case("none") {
             return Ok(None);
         }
-        // Accept legacy turn counts without limiting the inherited history.
+        if fork_turns.eq_ignore_ascii_case("recent") {
+            return Ok(Some(SpawnAgentForkMode::RecentContext));
+        }
+        // Legacy turn counts retain the meaning of `all`, subject to the byte budget.
         if fork_turns.eq_ignore_ascii_case("all") || fork_turns.parse::<NonZeroUsize>().is_ok() {
             return Ok(Some(SpawnAgentForkMode::FullHistory));
         }
 
         Err(FunctionCallError::RespondToModel(
-            "fork_turns must be `none` or `all`".to_string(),
+            "fork_turns must be `none`, `recent`, or `all`".to_string(),
         ))
     }
 }

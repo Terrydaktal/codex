@@ -671,7 +671,14 @@ fn spawn_agent_common_properties_v1(agent_type_description: &str) -> BTreeMap<St
         (
             "fork_context".to_string(),
             JsonSchema::boolean(Some(
-                "True forks the current thread history into the new agent; false or omitted starts with only the initial prompt."
+                "Omit for a fresh agent; give it a short task brief. True requests full history, subject to an 8 MiB limit."
+                    .to_string(),
+            )),
+        ),
+        (
+            "fork_recent_context".to_string(),
+            JsonSchema::boolean(Some(
+                "True inherits from the latest usable compaction checkpoint, subject to an 8 MiB limit. Do not combine with fork_context. If unavailable, use a short brief without inheriting history."
                     .to_string(),
             )),
         ),
@@ -709,7 +716,7 @@ fn spawn_agent_common_properties_v2(agent_type_description: &str) -> BTreeMap<St
         (
             "fork_turns".to_string(),
             JsonSchema::string(Some(
-                "Parent history to inherit. Defaults to `all`; use `none` to start without parent history. Only `all` and `none` are supported.".to_string(),
+                "Parent history to inherit. Omit or use `none` for a fresh agent with a short task brief. Use `recent` for the latest usable compaction checkpoint and newer context, or `all` to request full history. Inherited history is limited to 8 MiB.".to_string(),
             )),
         ),
         (
@@ -849,7 +856,7 @@ The spawned agent will have the same tools as you and the ability to spawn its o
 It will be able to send you and other running agents messages, and its final answer will be provided to you when it finishes.
 The new agent's canonical task name will be provided to it along with the message.
 
-Note that passing `fork_turns="none"` will not pass any surrounding context to the spawned subagent, which may cause the agent to lack the context it needs to complete its task, whereas `fork_turns="all"` will provide the subagent with all surrounding context."#
+Give the agent a short, self-contained brief. Only request `fork_turns="recent"` if it really needs the surrounding context. If inheritance fails, retry with a brief rather than asking for more history."#
         )
     };
 

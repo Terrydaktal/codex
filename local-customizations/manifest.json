@@ -24,6 +24,8 @@
     "scripts/test_fork_version.py",
     "scripts/test_history_versioning.py",
     "codex-rs/core/src/session/input_queue/recall.rs",
+    "codex-rs/core/src/agent/fork_budget.rs",
+    "codex-rs/core/src/agent/fork_budget_tests.rs",
     "codex-rs/app-server-protocol/src/protocol/v2/turn_input_recall.rs",
     "codex-rs/app-server/src/request_processors/turn_processor/input_recall.rs",
     "codex-rs/app-server/tests/suite/v2/turn_input_recall.rs",
@@ -75,6 +77,18 @@
     "scripts/test_port_local_customizations.py"
   ],
   "behavior_contracts": [
+    {
+      "id": "bounded-subagent-history-inheritance",
+      "owner": "codex-core",
+      "contract": "Start subagents with a task brief and no inherited history by default. Explicit recent inheritance reads only a bounded JSONL suffix from a complete, usable checkpoint; no missing, obsolete or oversized snapshot falls back to the full rollout. Count serialized inherited bytes before creating a child. Do not migrate, prune or overwrite existing chats.",
+      "tests": [
+        "multi_agent_v2_spawn_without_history_allows_agent_type_override",
+        "subagent_fork_blocks_oversized_copy_but_accepts_recent_checkpoint",
+        "recent_fork_reads_from_checkpoint_at_byte_budget_boundary",
+        "recent_fork_does_not_fall_back_to_an_older_checkpoint",
+        "budget_rejects_the_sum_of_individually_small_records"
+      ]
+    },
     {
       "id": "explicit-agent-selection-without-alt-arrow-cycling",
       "owner": "codex-tui",

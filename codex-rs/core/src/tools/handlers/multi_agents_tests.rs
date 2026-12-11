@@ -956,8 +956,10 @@ async fn multi_agent_v2_full_history_fork_inherits_root_service_tier() {
     );
 }
 
+#[test_case::test_case(None; "history is omitted")]
+#[test_case::test_case(Some("none"); "history is explicitly disabled")]
 #[tokio::test]
-async fn multi_agent_v2_spawn_without_history_allows_agent_type_override() {
+async fn multi_agent_v2_spawn_without_history_allows_agent_type_override(fork_turns: Option<&str>) {
     let (mut session, mut turn) = make_session_and_context().await;
     let role_name = install_role_with_model_override(&mut turn).await;
     let manager = thread_manager();
@@ -965,6 +967,21 @@ async fn multi_agent_v2_spawn_without_history_allows_agent_type_override() {
         .start_thread(StartThreadOptions::new((*turn.config).clone()))
         .await
         .expect("root thread should start");
+    let parent_only = "This marker stays in the parent";
+    root.thread
+        .inject_response_items(vec![ResponseItem::Message {
+            status: None,
+            encrypted_content: None,
+            id: None,
+            role: "user".to_string(),
+            content: vec![ContentItem::InputText {
+                text: parent_only.to_string(),
+            }],
+            phase: None,
+            internal_chat_message_metadata_passthrough: None,
+        }])
+        .await
+        .expect("record parent history");
     set_agent_control(&mut session, manager.agent_control());
     session.thread_id = root.thread_id;
     let mut config = (*turn.config).clone();
@@ -977,17 +994,20 @@ async fn multi_agent_v2_spawn_without_history_allows_agent_type_override() {
     turn.multi_agent_version = codex_protocol::protocol::MultiAgentVersion::V2;
     let parent_provider_id = turn.config.model_provider_id.clone();
 
+    let mut args = json!({
+        "message": "inspect this repo",
+        "task_name": "fresh_agent",
+        "agent_type": role_name
+    });
+    if let Some(fork_turns) = fork_turns {
+        args["fork_turns"] = json!(fork_turns);
+    }
     let output = SpawnAgentHandlerV2::default()
         .handle(invocation(
             Arc::new(session),
             Arc::new(turn),
             "spawn_agent",
-            function_payload(json!({
-                "message": "inspect this repo",
-                "task_name": "fresh_agent",
-                "agent_type": role_name,
-                "fork_turns": "none"
-            })),
+            function_payload(args),
         ))
         .await
         .expect("fresh agent should allow agent_type overrides");
@@ -1001,16 +1021,23 @@ async fn multi_agent_v2_spawn_without_history_allows_agent_type_override() {
         .map(|(thread_id, _)| thread_id)
         .find(|thread_id| *thread_id != root.thread_id)
         .expect("spawned agent should receive an op");
-    let snapshot = manager
+    let child = manager
         .get_thread(agent_id)
         .await
-        .expect("spawned agent thread should exist")
-        .config_snapshot()
-        .await;
+        .expect("spawned agent thread should exist");
+    let snapshot = child.config_snapshot().await;
 
     assert_eq!(snapshot.model, "gpt-5-role-override");
     assert_eq!(snapshot.model_provider_id, parent_provider_id);
     assert_eq!(snapshot.reasoning_effort, Some(ReasoningEffort::Minimal));
+    assert!(
+        !child.session.clone_history().await.raw_items().any(|item| {
+            matches!(item, ResponseItem::Message { content, .. } if content.iter().any(|item| {
+                matches!(item, ContentItem::InputText { text } if text == parent_only)
+            }))
+        }),
+        "fresh subagent should not inherit the parent marker"
+    );
 }
 
 #[tokio::test]
@@ -1324,7 +1351,9 @@ async fn multi_agent_v2_spawn_rejects_invalid_fork_turns_string(fork_turns: &str
 
     assert_eq!(
         err,
-        FunctionCallError::RespondToModel("fork_turns must be `none` or `all`".to_string())
+        FunctionCallError::RespondToModel(
+            "fork_turns must be `none`, `recent`, or `all`".to_string()
+        )
     );
 }
 

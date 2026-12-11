@@ -1,6 +1,10 @@
 //! Loads stored agent context and prepares the history a child inherits when it forks.
 
 use crate::agent::control::LocalAgentRuntime;
+use crate::agent::fork_budget::check_full_fork_source;
+use crate::agent::fork_budget::check_inherited_fork_size;
+use crate::agent::fork_budget::load_recent_fork;
+use crate::agent::types::SpawnAgentForkMode;
 use crate::agent::types::SpawnAgentOptions;
 use crate::compact_remote_v2::retained_client_items;
 use crate::config::Config;
@@ -367,11 +371,11 @@ pub(super) async fn prepare_forked_history(
             "spawn_agent fork requires a parent spawn call id".to_string(),
         ));
     }
-    if options.fork_mode.is_none() {
+    let Some(fork_mode) = options.fork_mode.as_ref() else {
         return Err(CodexErr::Fatal(
             "spawn_agent fork requires a fork mode".to_string(),
         ));
-    }
+    };
     let SessionSource::SubAgent(SubAgentSource::ThreadSpawn {
         parent_thread_id, ..
     }) = session_source
@@ -419,10 +423,20 @@ pub(super) async fn prepare_forked_history(
 
     let destination_history_mode = matches!(parent_history_mode, ThreadHistoryMode::Paginated)
         .then_some(ThreadHistoryMode::Paginated);
-    let mut forked_rollout_items =
-        load_agent_model_context(state, parent_thread_id, parent_history_mode)
-            .await?
-            .items;
+    let rollout_path = parent_thread.rollout_path();
+    let mut forked_rollout_items = match fork_mode {
+        SpawnAgentForkMode::RecentContext => {
+            load_recent_fork(rollout_path.as_deref(), parent_history_mode).await?
+        }
+        SpawnAgentForkMode::FullHistory => {
+            if let Some(path) = rollout_path.as_deref() {
+                check_full_fork_source(path).await?;
+            }
+            load_agent_model_context(state, parent_thread_id, parent_history_mode)
+                .await?
+                .items
+        }
+    };
 
     let multi_agent_v2_usage_hint_texts_to_filter: Vec<String> =
         if multi_agent_version.uses_v2_runtime() {
@@ -594,6 +608,7 @@ pub(super) async fn prepare_forked_history(
             subagent_usage_hint_message.into(),
         ));
     }
+    check_inherited_fork_size(&forked_rollout_items)?;
     Ok((
         InitialHistory::Forked(forked_rollout_items),
         destination_history_mode,

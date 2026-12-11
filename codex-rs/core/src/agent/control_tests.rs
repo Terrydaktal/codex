@@ -2950,6 +2950,119 @@ async fn spawn_agent_without_fork_from_paginated_parent_stays_fresh_and_paginate
 }
 
 #[tokio::test]
+async fn subagent_fork_blocks_oversized_copy_but_accepts_recent_checkpoint() {
+    let mut harness = AgentControlHarness::new().await;
+    let _ = harness.config.features.disable(Feature::MultiAgentV2);
+    let parent = harness
+        .manager
+        .start_thread(StartThreadOptions {
+            history_mode: Some(ThreadHistoryMode::Legacy),
+            ..StartThreadOptions::new(harness.config.clone())
+        })
+        .await
+        .expect("start legacy parent");
+    let parent_id = parent.thread_id;
+    let parent = parent.thread;
+    let old_message = format!("old tool transcript {}", "x".repeat(8 * 1024 * 1024));
+    parent
+        .session
+        .persist_rollout_items(&[
+            rollout_response_item(user_message(&old_message)),
+            RolloutItem::Compacted(Box::new(CompactedItem {
+                message: String::new(),
+                replacement_history: Some(vec![user_message("retained brief").into()]),
+                retained_context: None,
+                guardian_history: None,
+                mcp_resource_origins: None,
+                window_number: Some(1),
+                first_window_id: None,
+                previous_window_id: None,
+                window_id: None,
+                compaction_response_id: None,
+                latest_token_usage_record: None,
+                resume_metadata: Some(codex_history::CompactionResumeMetadata {
+                    next_item_ordinal: None,
+                    rejected_audio_file_ids: Default::default(),
+                    spawn_environment_grant: None,
+                    observation_clock_floor_ms: None,
+                    dynamic_tools: None,
+                    multi_agent_version: Some(MultiAgentVersion::V1),
+                    last_started_turn_id: None,
+                    turn_attribution: None,
+                    previous_turn_settings: None,
+                }),
+            })),
+            rollout_response_item(user_message("context after checkpoint")),
+            rollout_response_item(spawn_agent_call("budget-test-spawn")),
+        ])
+        .await;
+    parent.ensure_rollout_materialized().await;
+    parent.flush_rollout().await.expect("persist parent");
+    let rollouts = || {
+        let mut paths = walkdir::WalkDir::new(harness.config.codex_home.join("sessions"))
+            .into_iter()
+            .map(|entry| entry.expect("read test sessions"))
+            .filter(|entry| {
+                entry.file_type().is_file()
+                    && entry.path().extension().is_some_and(|ext| ext == "jsonl")
+            })
+            .map(walkdir::DirEntry::into_path)
+            .collect::<Vec<_>>();
+        paths.sort();
+        paths
+    };
+    let before = rollouts();
+    assert_eq!(before.len(), 1);
+    let options = |mode| SpawnAgentOptions {
+        fork_parent_spawn_call_id: Some("budget-test-spawn".to_string()),
+        fork_mode: Some(mode),
+        parent_thread_id: Some(parent_id),
+        ..Default::default()
+    };
+    let error = harness
+        .control
+        .spawn_agent_with_metadata(
+            harness.config.clone(),
+            text_input("child task"),
+            SessionSource::SubAgent(SubAgentSource::ThreadSpawn {
+                parent_thread_id: parent_id,
+                depth: 1,
+                agent_path: None,
+                agent_nickname: None,
+                agent_role: None,
+            }),
+            options(SpawnAgentForkMode::FullHistory),
+        )
+        .await
+        .expect_err("oversized history must be rejected");
+    assert_eq!(error.agent_context(), Some(AgentErrorContext::ForkHistory));
+    assert!(error.to_string().contains("short brief"));
+    assert_eq!(rollouts(), before, "failed fork created a child rollout");
+
+    let child_id = harness
+        .spawn_anonymous_child(parent_id, options(SpawnAgentForkMode::RecentContext))
+        .await;
+    let child = harness.manager.get_thread(child_id).await.expect("child");
+    let history = child.session.clone_history().await;
+    assert!(history_contains_text(history.raw_items(), "retained brief"));
+    assert!(history_contains_text(
+        history.raw_items(),
+        "context after checkpoint"
+    ));
+    assert!(!history_contains_text(
+        history.raw_items(),
+        "old tool transcript"
+    ));
+    child.ensure_rollout_materialized().await;
+    child.flush_rollout().await.expect("persist child");
+    let child_path = child.rollout_path().expect("child rollout");
+    let persisted = std::fs::read_to_string(child_path).expect("read child rollout");
+    assert!(persisted.contains("retained brief"));
+    assert!(persisted.contains("context after checkpoint"));
+    assert!(!persisted.contains("old tool transcript"));
+}
+
+#[tokio::test]
 async fn spawn_agent_fork_sanitizes_inherited_compaction_metadata() {
     let mut harness = AgentControlHarness::new().await;
     let _ = harness.config.features.disable(Feature::MultiAgentV2);
