@@ -6,7 +6,13 @@ use std::future::Future;
 use tokio_util::sync::CancellationToken;
 
 /// Stack budget for threads that poll Codex async work.
-pub const THREAD_STACK_SIZE_BYTES: usize = 16 * 1024 * 1024;
+/// Unoptimized CLI/TUI poll frames are substantially larger than release frames;
+/// folder consent followed by hook review can exhaust 16 MiB without recursion.
+pub const THREAD_STACK_SIZE_BYTES: usize = if cfg!(debug_assertions) {
+    32 * 1024 * 1024
+} else {
+    16 * 1024 * 1024
+};
 
 #[derive(Debug, PartialEq, Eq)]
 pub enum CancelErr {

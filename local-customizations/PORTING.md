@@ -239,6 +239,12 @@ separate “More reasoning” submenu. Advanced choices still route through the
 advanced-reasoning action so warnings, plan-mode scope, and persistence remain
 unchanged.
 
+Unoptimized 0.166 CLI/TUI poll frames can exhaust a 16 MiB stack during connected
+folder consent and subsequent hook review. The shared thread budget is 32 MiB
+only with debug assertions; optimized releases retain 16 MiB. Keep the real-PTY
+directory-trust and worktree-transition regressions on the actual CLI launcher,
+not merely the smaller standalone TUI test binary.
+
 ## Remote compaction response accounting
 
 Log usage from the originating request before budget or output validation can

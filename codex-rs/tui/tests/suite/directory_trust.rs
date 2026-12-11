@@ -9,6 +9,10 @@ use futures::SinkExt;
 use futures::StreamExt;
 use pretty_assertions::assert_eq;
 use serde_json::json;
+use sha2::Digest;
+use sha2::Sha256;
+use std::os::unix::ffi::OsStrExt;
+use std::os::unix::fs::PermissionsExt;
 use std::sync::Arc;
 use std::sync::Mutex;
 use std::sync::atomic::AtomicUsize;
@@ -35,8 +39,26 @@ async fn connected_trust_cancellation_and_acceptance_control_task_creation() -> 
             format!("{config}\n[tui]\nresume_cwd = \"current\"\n"),
         )?;
         let socket = codex_app_server_client::app_server_control_socket_path(codex_home.path())?;
+        let remote_endpoint = format!("unix://{}", socket.as_path().display());
         std::fs::create_dir_all(socket.parent().unwrap())?;
-        let listener = UnixListener::bind(socket.as_path())?;
+        // Mirror the daemon's protected rendezvous layout. A directly bound
+        // advertised socket is deliberately classified as an SSH/remote endpoint.
+        let identity = socket
+            .parent()
+            .unwrap()
+            .canonicalize()?
+            .join(socket.file_name().unwrap());
+        let digest = Sha256::digest(identity.as_os_str().as_bytes());
+        let physical_socket =
+            codex_uds::prepare_shared_daemon_socket_directory()?.join(format!("{digest:x}"));
+        let _socket_cleanup = tempfile::TempPath::try_from_path(physical_socket.clone())?;
+        let listener = UnixListener::bind(&physical_socket)?;
+        std::fs::set_permissions(
+            &physical_socket,
+            std::fs::Permissions::from_mode(/*mode*/ 0o600),
+        )?;
+        std::os::unix::fs::symlink(&physical_socket, socket.as_path())?;
+        assert!(codex_app_server_client::verified_local_daemon_socket(socket.as_path())?.is_some());
         let cwd = repo_root.clone();
         let server_home = codex_home.path().to_path_buf();
         let methods = Arc::new(Mutex::new(Vec::new()));
@@ -162,9 +184,13 @@ async fn connected_trust_cancellation_and_acceptance_control_task_creation() -> 
                 });
             }
         });
-        let mut terminal =
-            PtyCodex::start_cli(&repo_root, codex_home, &["agents", "--no-alt-screen"])?;
-        // Explicit agents retains local-daemon folder semantics; --remote intentionally does not.
+        // Ordinary fork launches do not auto-attach to a daemon. Explicitly select
+        // the verified local socket to exercise connected launch-folder consent.
+        let mut terminal = PtyCodex::start_cli(
+            &repo_root,
+            codex_home,
+            &["--remote", remote_endpoint.as_str(), "--no-alt-screen"],
+        )?;
         let prompt = if trust_level.is_some() {
             "Open restricted"
         } else {

@@ -94,7 +94,7 @@ async fn picker_side_worktree_fork_and_cd_run_on_the_production_stack() -> Resul
         codex_home.path(),
         /*desktop*/ None,
     )?);
-    // Both launchers give codex-main and Tokio workers explicit 16 MiB stacks.
+    // Both launchers give codex-main and Tokio workers the same profile-specific stack budget.
     let mut terminal = start(
         &root,
         codex_home,
@@ -111,7 +111,7 @@ async fn picker_side_worktree_fork_and_cd_run_on_the_production_stack() -> Resul
     )?;
     terminal.wait_for_startup()?;
     terminal.wait_for_screen("STACK_SAVED_HISTORY")?;
-    terminal.wait_for_screen("Worked for")?;
+    terminal.wait_for_screen("time wall")?;
     terminal.wait_for_screen("Ask Codex to do anything")?;
 
     // A second rewind gesture is already buffered when the first is confirmed.
