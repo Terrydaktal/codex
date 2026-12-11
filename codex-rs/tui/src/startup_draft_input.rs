@@ -19,8 +19,29 @@ use crate::bottom_pane::BottomPane;
 use crate::key_hint;
 use crate::tui::Tui;
 use crate::tui::TuiEvent;
+use crate::viewer_quit;
+use crate::viewer_quit::QuitDecision;
+use crate::viewer_quit::ViewerOrigin;
 
 impl StartupDraftPump {
+    pub(super) async fn handle_viewer_event(
+        &mut self,
+        tui: &mut Tui,
+        event: TuiEvent,
+        viewer: Option<ViewerOrigin>,
+    ) -> io::Result<()> {
+        let viewer_cancel = viewer_quit::is_active()
+            && matches!(&event, TuiEvent::Key(key) if key_hint::ctrl(KeyCode::Char('c')).is_press(*key));
+        let result = viewer_quit::QUIT_ORIGIN.sync_scope(viewer, || self.handle_event(tui, event));
+        if viewer_cancel && result.as_ref().is_err_and(StartupCancelled::matches) {
+            match viewer_quit::decide(viewer).await {
+                QuitDecision::Detached | QuitDecision::Unavailable => return Ok(()),
+                QuitDecision::LastViewer => clear_cancelled_startup(tui),
+            }
+        }
+        result
+    }
+
     pub(super) fn handle_event(&mut self, tui: &mut Tui, event: TuiEvent) -> io::Result<()> {
         let screen_size = tui.screen_size_for_event(&event)?;
         if matches!(&event, TuiEvent::Resize(_) | TuiEvent::Resume) {
@@ -143,6 +164,7 @@ impl StartupDraftPump {
                         && !self.bottom_pane.composer_text().trim().is_empty()
                     {
                         self.submission_pending = true;
+                        self.submission_viewer = viewer_quit::input_origin();
                         self.bottom_pane.set_footer_hint_override(Some(vec![
                             ("Waiting for startup".into(), String::new()),
                             ("esc".into(), "cancel".into()),
@@ -168,13 +190,10 @@ impl StartupDraftPump {
                         && StartupCancelled::matches(&error))
                 {
                     if StartupCancelled::matches(&error)
-                        && !tui.terminal.viewport_area.is_empty()
-                        && let Err(clear_error) = tui.draw(/*height*/ 0, |_| {})
+                        && !(viewer_quit::is_active()
+                            && key_hint::ctrl(KeyCode::Char('c')).is_press(key))
                     {
-                        tracing::warn!(
-                            error = %clear_error,
-                            "failed to clear the cancelled startup composer"
-                        );
+                        clear_cancelled_startup(tui);
                     }
                     return Err(error);
                 }
@@ -220,6 +239,14 @@ impl StartupDraftPump {
         }
         while self.app_event_rx.try_recv().is_ok() {}
         Ok(())
+    }
+}
+
+fn clear_cancelled_startup(tui: &mut Tui) {
+    if !tui.terminal.viewport_area.is_empty()
+        && let Err(error) = tui.draw(/*height*/ 0, |_| {})
+    {
+        tracing::warn!(%error, "failed to clear the cancelled startup composer");
     }
 }
 

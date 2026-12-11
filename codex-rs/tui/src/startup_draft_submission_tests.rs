@@ -40,10 +40,13 @@ async fn startup_enter_confirms_one_visible_draft_and_escape_cancels() {
     pump.bottom_pane
         .set_composer_text(String::new(), Vec::new(), Vec::new());
     pump.events = Box::pin(futures::stream::iter(['c', 'd'].map(|character| {
-        TuiEvent::Key(KeyEvent::new(
-            KeyCode::Char(character),
-            KeyModifiers::CONTROL,
-        ))
+        (
+            TuiEvent::Key(KeyEvent::new(
+                KeyCode::Char(character),
+                KeyModifiers::CONTROL,
+            )),
+            None,
+        )
     })));
     pump.flush_pending_events(&mut tui)
         .await

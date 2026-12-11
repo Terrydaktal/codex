@@ -567,7 +567,7 @@ async fn startup_resume_and_fork_use_configured_or_explicit_cwd() -> color_eyre:
         let fallback_cwd = match resolve_startup_resume_or_fork_cwd(
             backend_id,
             &mut tui,
-            config.cwd.as_path(),
+            &config,
             &crate::test_support::client_settings(&config),
             /*app_server*/ None,
             &session_selection,
@@ -655,7 +655,7 @@ async fn startup_remote_current_cwd_without_override_is_rejected() -> color_eyre
     let error = resolve_startup_resume_or_fork_cwd(
         backend_id,
         &mut tui,
-        config.cwd.as_path(),
+        &config,
         &crate::test_support::client_settings(&config),
         /*app_server*/ None,
         &resume_picker::SessionSelection::Resume(resume_picker::SessionTarget {
@@ -679,7 +679,7 @@ async fn startup_remote_current_cwd_without_override_is_rejected() -> color_eyre
     let explicit = resolve_startup_resume_or_fork_cwd(
         backend_id,
         &mut tui,
-        config.cwd.as_path(),
+        &config,
         &crate::test_support::client_settings(&config),
         /*app_server*/ None,
         &resume_picker::SessionSelection::Resume(resume_picker::SessionTarget {
@@ -718,7 +718,7 @@ async fn startup_session_cwd_without_metadata_is_rejected() -> color_eyre::Resul
     let error = resolve_startup_resume_or_fork_cwd(
         backend_id,
         &mut tui,
-        config.cwd.as_path(),
+        &config,
         &crate::test_support::client_settings(&config),
         /*app_server*/ None,
         &resume_picker::SessionSelection::Resume(resume_picker::SessionTarget {

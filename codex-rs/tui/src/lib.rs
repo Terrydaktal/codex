@@ -274,6 +274,7 @@ mod ui_consts;
 mod ui_tree;
 mod unarchive_prompt;
 pub(crate) mod update_action;
+mod viewer_quit;
 mod worktree_startup;
 pub use update_action::DaemonUpdateSource;
 pub use update_action::UpdateAction;
@@ -995,7 +996,7 @@ fn backend_preference_local_cwd(
 async fn resolve_startup_resume_or_fork_cwd(
     backend_id: crate::backend_id::BackendId,
     tui: &mut Tui,
-    current_cwd: &Path,
+    config: &Config,
     local_settings: &LocalSettings,
     app_server: Option<&mut AppServerSession>,
     session_selection: &resume_picker::SessionSelection,
@@ -1003,6 +1004,7 @@ async fn resolve_startup_resume_or_fork_cwd(
     uses_remote_workspace: bool,
     requires_remote_cwd_override: bool,
 ) -> color_eyre::Result<ResolveCwdOutcome> {
+    let current_cwd = config.cwd.as_path();
     let Some((action, target_session)) = (match session_selection {
         resume_picker::SessionSelection::Resume(target_session) => {
             Some((CwdPromptAction::Resume, target_session))
@@ -1859,7 +1861,7 @@ async fn run_ratatui_app(
     let fallback_cwd = match resolve_startup_resume_or_fork_cwd(
         backend_id,
         &mut tui,
-        config.cwd.as_path(),
+        &config,
         &local_settings,
         app_server.as_mut(),
         &session_selection,

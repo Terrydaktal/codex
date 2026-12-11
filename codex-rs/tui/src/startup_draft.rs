@@ -42,6 +42,7 @@ use crate::tui::FrameRequester;
 use crate::tui::Tui;
 use crate::tui::TuiEvent;
 use crate::version::CODEX_CLI_VERSION;
+use crate::viewer_quit::ViewerOrigin;
 
 const STARTUP_EVENT_BATCH_SIZE: usize = 64;
 const STARTUP_PASTE_NEWLINE_TIMEOUT: Duration = Duration::from_millis(120);
@@ -113,7 +114,7 @@ pub(crate) struct StartupDraftPump {
     motion: crate::motion::MotionMode,
     max_conversation_width: Option<u16>,
     bottom_pane: BottomPane,
-    events: Pin<Box<dyn Stream<Item = TuiEvent> + Send>>,
+    events: Pin<Box<dyn Stream<Item = (TuiEvent, Option<ViewerOrigin>)> + Send>>,
     app_event_rx: UnboundedReceiver<AppEvent>,
     initial_screen: StartupDraftInitialScreen,
     session_action: StartupDraftSessionAction,
@@ -121,6 +122,7 @@ pub(crate) struct StartupDraftPump {
     configured_cwd: Option<PathBuf>,
     pending_paste_newline: Option<(Instant, String)>,
     submission_pending: bool,
+    submission_viewer: Option<ViewerOrigin>,
     key_chord_matcher: crate::keymap::KeyChordMatcher,
     key_chords: std::sync::Arc<crate::keymap::RuntimeChordKeymap>,
 }
@@ -224,7 +226,14 @@ impl StartupDraftPump {
                 tui.frame_requester(),
                 tui.enhanced_keys_supported(),
             ),
-            events: tui.event_stream(),
+            events: Box::pin(futures::stream::unfold(
+                tui.input_stream(),
+                |mut events| async {
+                    let event = events.next().await?;
+                    let viewer = events.take_viewer_origin();
+                    Some(((event, viewer), events))
+                },
+            )),
             app_event_rx,
             initial_screen,
             session_action,
@@ -232,6 +241,7 @@ impl StartupDraftPump {
             resolved_selection: None,
             configured_cwd: None,
             submission_pending: false,
+            submission_viewer: None,
             key_chord_matcher: Default::default(),
             key_chords: RuntimeKeymap::defaults().chords,
         }
@@ -420,13 +430,13 @@ impl StartupDraftPump {
             tokio::select! {
                 output = &mut future => return Ok(output),
                 event = self.events.next() => {
-                    let Some(event) = event else {
+                    let Some((event, viewer)) = event else {
                         return Err(io::Error::new(
                             io::ErrorKind::UnexpectedEof,
                             "terminal input stream closed during startup",
                         ));
                     };
-                    self.handle_event(tui, event)?;
+                    self.handle_viewer_event(tui, event, viewer).await?;
                 }
             }
         }
@@ -436,7 +446,7 @@ impl StartupDraftPump {
     pub(crate) async fn flush_pending_events(&mut self, tui: &mut Tui) -> io::Result<()> {
         loop {
             for _ in 0..STARTUP_EVENT_BATCH_SIZE {
-                let Poll::Ready(Some(event)) = std::future::poll_fn(|context| {
+                let Poll::Ready(Some((event, viewer))) = std::future::poll_fn(|context| {
                     Poll::Ready(self.events.as_mut().poll_next(context))
                 })
                 .await
@@ -444,7 +454,7 @@ impl StartupDraftPump {
                     self.bottom_pane.flush_composer_paste_burst();
                     return Ok(());
                 };
-                self.handle_event(tui, event)?;
+                self.handle_viewer_event(tui, event, viewer).await?;
             }
 
             tokio::task::yield_now().await;
@@ -465,11 +475,12 @@ impl StartupDraftPump {
                             .map(|(started_at, _)| *started_at + STARTUP_PASTE_NEWLINE_TIMEOUT),
                     )
                     .unwrap_or_else(Instant::now);
-                let Ok(Some(event)) = tokio::time::timeout_at(deadline, self.events.next()).await
+                let Ok(Some((event, viewer))) =
+                    tokio::time::timeout_at(deadline, self.events.next()).await
                 else {
                     return Ok(());
                 };
-                self.handle_event(tui, event)?;
+                self.handle_viewer_event(tui, event, viewer).await?;
             }
 
             tokio::task::yield_now().await;
@@ -484,11 +495,13 @@ impl StartupDraftPump {
                 self.pending_paste_newline = None;
                 break;
             };
-            let Ok(Some(event)) = tokio::time::timeout(remaining, self.events.next()).await else {
+            let Ok(Some((event, viewer))) =
+                tokio::time::timeout(remaining, self.events.next()).await
+            else {
                 self.pending_paste_newline = None;
                 break;
             };
-            self.handle_event(tui, event)?;
+            self.handle_viewer_event(tui, event, viewer).await?;
         }
         self.bottom_pane.flush_composer_paste_burst();
         Ok(())
@@ -506,7 +519,12 @@ impl StartupDraftPump {
         std::mem::take(&mut self.submission_pending)
     }
 
+    pub(crate) fn submission_viewer(&self) -> Option<ViewerOrigin> {
+        self.submission_viewer
+    }
+
     fn cancel_submission(&mut self) {
+        self.submission_viewer = None;
         if std::mem::take(&mut self.submission_pending) {
             self.bottom_pane.set_footer_hint_override(/*items*/ None);
         }

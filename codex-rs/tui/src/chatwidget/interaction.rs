@@ -488,6 +488,17 @@ impl ChatWidget {
         if !self.can_attach_clipboard_image(context) {
             return Ok(());
         }
+        // A Dot sends file uploads; only conversation inputs support inline data URLs.
+        if self.dot_room.is_some() {
+            let mut files = Vec::new();
+            crate::clipboard_paste::stage_images(images, |path| {
+                files.push(path);
+                Ok(())
+            })?;
+            let paths = self.app_event_tx.pasted_images.register_clipboard(files);
+            self.attach_images(paths, context);
+            return Ok(());
+        }
         let urls = crate::clipboard_paste::encode_inline_images(images)?;
         self.check_inline_clipboard_budget(&urls)?;
         if context == ClipboardPasteContext::DraftHandoff {
@@ -501,8 +512,14 @@ impl ChatWidget {
         Ok(())
     }
 
-    pub(super) fn check_inline_clipboard_budget(&self, urls: &[String]) -> Result<(), PasteImageError> {
-        let used = self.bottom_pane.remote_image_urls().iter()
+    pub(super) fn check_inline_clipboard_budget(
+        &self,
+        urls: &[String],
+    ) -> Result<(), PasteImageError> {
+        let used = self
+            .bottom_pane
+            .remote_image_urls()
+            .iter()
             .chain(urls)
             .filter(|url| url.starts_with("data:image/"))
             .map(String::len)
@@ -843,7 +860,7 @@ impl ChatWidget {
             .selected_index_for_active_view(crate::app::AGENTS_OVERVIEW_VIEW_ID)
             .is_some()
         {
-            self.request_quit_without_confirmation();
+            self.request_viewer_quit();
             return;
         }
 
@@ -856,7 +873,7 @@ impl ChatWidget {
                     self.pause_active_goal_for_interrupt();
                 }
             } else {
-                self.request_quit_without_confirmation();
+                self.request_viewer_quit();
             }
             return;
         }
@@ -864,7 +881,7 @@ impl ChatWidget {
         if self.quit_shortcut_active_for(key) {
             self.quit_shortcut_expires_at = None;
             self.quit_shortcut_key = None;
-            self.request_quit_without_confirmation();
+            self.request_viewer_quit();
             return;
         }
 

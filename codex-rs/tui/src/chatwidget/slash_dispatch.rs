@@ -561,7 +561,7 @@ impl ChatWidget {
                 self.open_memories_popup();
             }
             SlashCommand::Quit | SlashCommand::Exit => {
-                self.request_quit_without_confirmation();
+                self.request_viewer_quit();
             }
             SlashCommand::Logout => {
                 self.app_event_tx.send(AppEvent::Logout);

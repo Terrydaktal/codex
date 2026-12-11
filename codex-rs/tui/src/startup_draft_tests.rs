@@ -41,7 +41,7 @@ where
             FrameRequester::test_dummy(),
             /*enhanced_keys_supported*/ false,
         ),
-        events: Box::pin(futures::stream::iter(events)),
+        events: Box::pin(futures::stream::iter(events.map(|event| (event, None)))),
         app_event_rx: rx,
         initial_screen: StartupDraftInitialScreen::Composer,
         session_action: StartupDraftSessionAction::New,
@@ -49,6 +49,7 @@ where
         configured_cwd: None,
         pending_paste_newline: None,
         submission_pending: false,
+        submission_viewer: None,
         key_chord_matcher: Default::default(),
         key_chords: crate::keymap::RuntimeKeymap::defaults().chords,
     }
@@ -81,7 +82,7 @@ async fn new_session_composer_renders_edits_before_thread_start_finishes() {
         pump.events
             .chain(futures::stream::once(async move {
                 finish_start.send(()).expect("release thread start");
-                TuiEvent::Draw
+                (TuiEvent::Draw, None)
             }))
             .chain(futures::stream::pending()),
     );
@@ -115,7 +116,7 @@ async fn failed_new_session_drains_queued_enter_before_returning_the_draft() {
     let (enter_polled, mut enter_was_polled) = tokio::sync::oneshot::channel();
     pump.events = Box::pin(futures::stream::once(async move {
         enter_polled.send(()).expect("observe the queued Enter");
-        TuiEvent::Key(KeyCode::Enter.into())
+        (TuiEvent::Key(KeyCode::Enter.into()), None)
     }));
     let (mut old_chat, _events, _rx, _ops) =
         crate::chatwidget::tests::make_chatwidget_manual_with_sender().await;
@@ -171,7 +172,8 @@ async fn new_session_handoff_keeps_delayed_raw_paste_newline() {
                             .chars()
                             .map(|c| TuiEvent::Key(KeyCode::Char(c).into())),
                     ),
-            )),
+            ))
+            .map(|event| (event, None)),
         );
         let (mut chat, _events, _rx, _ops) =
             crate::chatwidget::tests::make_chatwidget_manual_with_sender().await;
@@ -672,10 +674,10 @@ async fn startup_draft_preserves_deferred_paste_newlines_across_handoff() {
     let continuation = tokio::spawn(async move {
         tokio::time::sleep(std::time::Duration::from_millis(/*millis*/ 10)).await;
         event_tx
-            .send(TuiEvent::Key(KeyEvent::new(
-                KeyCode::Char('s'),
-                KeyModifiers::NONE,
-            )))
+            .send((
+                TuiEvent::Key(KeyEvent::new(KeyCode::Char('s'), KeyModifiers::NONE)),
+                None,
+            ))
             .expect("continue the paste during handoff");
     });
     pump.flush_pending_paste_newline(&mut tui)

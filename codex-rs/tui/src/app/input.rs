@@ -649,7 +649,13 @@ impl App {
                 _ => false,
             };
             if quit {
-                self.app_event_tx.send(AppEvent::Exit(ExitMode::Immediate));
+                let event = AppEvent::Exit(ExitMode::Immediate);
+                self.app_event_tx
+                    .send(if matches!(key_event.code, KeyCode::Char('c' | 'C')) {
+                        crate::viewer_quit::route(event)
+                    } else {
+                        event
+                    });
                 return;
             }
             if self.chat_widget.is_external_writer_view()
@@ -763,7 +769,12 @@ impl App {
                         name: name.to_string(),
                         description: Some(description.to_string()),
                         actions: vec![Box::new(move |tx| {
-                            tx.send(AppEvent::RunningTaskExit { action, thread_id });
+                            let event = AppEvent::RunningTaskExit { action, thread_id };
+                            tx.send(if matches!(action, RunningTaskExitAction::CancelTask) {
+                                event
+                            } else {
+                                crate::viewer_quit::route(event)
+                            });
                         })],
                         dismiss_on_select: true,
                         ..Default::default()

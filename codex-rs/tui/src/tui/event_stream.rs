@@ -330,6 +330,7 @@ pub struct TuiEventStream<S: EventSource + Default + Unpin = CrosstermEventSourc
     poll_draw_first: bool,
     pub(crate) dialog_status: crate::terminal_program_status::DialogStatus,
     pub(crate) coalesce_divider_drags: bool,
+    viewer_origin: Option<crate::viewer_quit::ViewerOrigin>,
     #[cfg(unix)]
     suspend_context: crate::tui::job_control::SuspendContext,
     #[cfg(unix)]
@@ -353,11 +354,16 @@ impl<S: EventSource + Default + Unpin> TuiEventStream<S> {
             poll_draw_first: false,
             dialog_status: Default::default(),
             coalesce_divider_drags: false,
+            viewer_origin: None,
             #[cfg(unix)]
             suspend_context,
             #[cfg(unix)]
             alt_screen_active,
         }
+    }
+
+    pub(crate) fn take_viewer_origin(&mut self) -> Option<crate::viewer_quit::ViewerOrigin> {
+        self.viewer_origin.take()
     }
 
     /// Poll the shared crossterm stream for the next mapped `TuiEvent`.
@@ -512,7 +518,13 @@ impl<S: EventSource + Default + Unpin> TuiEventStream<S> {
                 Some(TuiEvent::Resize(size))
             }
             Event::CellSize(_, _) => None,
-            Event::Paste(pasted) => Some(TuiEvent::Paste(pasted)),
+            Event::Paste(pasted) => match crate::viewer_quit::decode(&pasted) {
+                Some((key, origin)) => {
+                    self.viewer_origin = Some(origin);
+                    Some(TuiEvent::Key(key))
+                }
+                None => Some(TuiEvent::Paste(pasted)),
+            },
             Event::FocusGained => {
                 self.terminal_focused.store(true, Ordering::Relaxed);
                 Some(TuiEvent::FocusGained)
@@ -534,6 +546,7 @@ impl<S: EventSource + Default + Unpin> Stream for TuiEventStream<S> {
     type Item = TuiEvent;
 
     fn poll_next(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<Option<Self::Item>> {
+        self.viewer_origin = None;
         // approximate fairness + no starvation via round-robin.
         let draw_first = self.poll_draw_first;
         self.poll_draw_first = !self.poll_draw_first;

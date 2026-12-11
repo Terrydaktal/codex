@@ -92,6 +92,18 @@ impl App {
         } else {
             event
         };
+        let event = if let AppEvent::ViewerQuit { origin, on_last } = event {
+            match crate::viewer_quit::decide(origin).await {
+                crate::viewer_quit::QuitDecision::LastViewer => *on_last,
+                crate::viewer_quit::QuitDecision::Detached => return Ok(AppRunControl::Continue),
+                crate::viewer_quit::QuitDecision::Unavailable => {
+                    self.chat_widget.add_error_message("Could not identify the tmux viewer for this quit request. Codex is still running.".to_string());
+                    return Ok(AppRunControl::Continue);
+                }
+            }
+        } else {
+            event
+        };
         // Release queued input guards even when the transition is rejected below.
         if matches!(event, AppEvent::RevertSessionForPromptEdit { .. }) {
             self.backtrack.revert_queued = false;
@@ -1345,6 +1357,7 @@ impl App {
                 }
                 return Ok(self.handle_exit_mode(app_server, mode).await);
             }
+            AppEvent::ViewerQuit { .. } => unreachable!("viewer quit resolved before dispatch"),
             AppEvent::RunningTaskExit { action, thread_id } => match action {
                 RunningTaskExitAction::RunInBackground => {
                     return Ok(self.handle_exit_mode(app_server, ExitMode::Immediate).await);

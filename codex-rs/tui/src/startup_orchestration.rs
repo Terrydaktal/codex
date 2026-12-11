@@ -418,6 +418,7 @@ pub(super) async fn run_main_inner(
     })
     .await
     .map_err(std::io::Error::other)??;
+    crate::viewer_quit::register().await;
     // Snapshot the backend size sampled during init, before any viewport changes or resizes.
     let initial_terminal_size = initialized_terminal.terminal.last_known_screen_size;
     let terminal_size_tags = crate::terminal_size_telemetry::tags(initial_terminal_size);

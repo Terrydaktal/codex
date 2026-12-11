@@ -907,6 +907,10 @@ pub(crate) enum AppEvent {
     Exit(ExitMode),
     /// The user accepted stopping other sessions owned by this embedded server.
     ConfirmedEmbeddedExit(ExitMode),
+    ViewerQuit {
+        origin: Option<crate::viewer_quit::ViewerOrigin>,
+        on_last: Box<AppEvent>,
+    },
 
     /// Apply a choice from the running-task exit menu to its originating thread.
     RunningTaskExit {

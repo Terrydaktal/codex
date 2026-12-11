@@ -733,7 +733,9 @@ impl App {
             Vec::new(),
         ) {
             Ok(message) => message,
-            Err(error) => return shutdown_on_startup_error(app_server, &mut other_backends, error).await,
+            Err(error) => {
+                return shutdown_on_startup_error(app_server, &mut other_backends, error).await;
+            }
         };
         let (mut chat_widget, initial_started_thread) = match session_selection {
             SessionSelection::StartFresh
@@ -1363,12 +1365,15 @@ See the Codex keymap documentation for supported actions and examples."
         // Keep cancelled resume/fork text editable, but never carry confirmation to another session.
         let mut pending_startup_submission =
             startup_draft.take_submission_intent() && !startup_session_cancelled;
+        let startup_submission_viewer = startup_draft.submission_viewer();
         let mut pending_startup_draft = Some(startup_draft.into_draft());
         if app_event_rx.is_empty() && !app.has_queued_startup_protected_request() {
-            app.chat_widget.restore_startup_input_when_ready(
-                &mut pending_startup_draft,
-                &mut pending_startup_submission,
-            );
+            crate::viewer_quit::QUIT_ORIGIN.sync_scope(startup_submission_viewer, || {
+                app.chat_widget.restore_startup_input_when_ready(
+                    &mut pending_startup_draft,
+                    &mut pending_startup_submission,
+                );
+            });
         }
 
         let mut terminal_color_probe_pending = true;
@@ -1884,7 +1889,11 @@ See the Codex keymap documentation for supported actions and examples."
                             {
                                 app.startup_protected_input_boundary = false;
                             }
-                            match app.handle_tui_event(tui, backends.session_at_mut(displayed_session), event).await {
+                            let origin = tui_events.take_viewer_origin();
+                            match crate::viewer_quit::QUIT_ORIGIN.scope(
+                                origin,
+                                app.handle_tui_event(tui, backends.session_at_mut(displayed_session), event),
+                            ).await {
                                 Ok(control) => control,
                                 Err(err) if app.recover_transport_error(&err) => AppRunControl::Continue,
                             Err(err) => break Err(err),
@@ -2113,9 +2122,14 @@ See the Codex keymap documentation for supported actions and examples."
                             app.chat_widget.cancel_startup_submission();
                         }
                         if app_event_rx.is_empty() && !app.has_queued_startup_protected_request() {
-                            app.chat_widget.restore_startup_input_when_ready(
-                                &mut pending_startup_draft,
-                                &mut pending_startup_submission,
+                            crate::viewer_quit::QUIT_ORIGIN.sync_scope(
+                                startup_submission_viewer,
+                                || {
+                                    app.chat_widget.restore_startup_input_when_ready(
+                                        &mut pending_startup_draft,
+                                        &mut pending_startup_submission,
+                                    );
+                                },
                             );
                         }
                         if terminal_color_probe_pending

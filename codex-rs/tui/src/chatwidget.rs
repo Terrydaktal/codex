@@ -1020,6 +1020,7 @@ pub(crate) fn token_usage_from_app_server(
         total_tokens: token_usage.total_tokens,
         input_tokens: token_usage.input_tokens,
         cached_input_tokens: token_usage.cached_input_tokens,
+        cache_write_input_tokens: token_usage.cache_write_input_tokens,
         output_tokens: token_usage.output_tokens,
         reasoning_output_tokens: token_usage.reasoning_output_tokens,
     }
@@ -1576,6 +1577,13 @@ impl ChatWidget {
     fn request_quit_without_confirmation(&self) {
         self.app_event_tx
             .send(AppEvent::Exit(ExitMode::ShutdownFirst));
+    }
+
+    fn request_viewer_quit(&self) {
+        self.app_event_tx
+            .send(crate::viewer_quit::route(AppEvent::Exit(
+                ExitMode::ShutdownFirst,
+            )));
     }
 
     pub(crate) fn show_shutdown_in_progress(&mut self) {
