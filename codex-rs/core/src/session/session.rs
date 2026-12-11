@@ -1699,7 +1699,7 @@ impl Session {
                     watch::channel(state).0
                 });
                 ShellSnapshot::new(
-                    config.codex_home.clone(),
+                    config.session_home().clone(),
                     thread_id,
                     session_telemetry.clone(),
                     state_db_ctx.clone(),

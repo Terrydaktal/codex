@@ -2383,8 +2383,13 @@ async fn resolve_resume_thread_id(
                         continue;
                     }
                 }
-                let latest_cwd = latest_thread_cwd(&thread).await;
-                if args.all || cwds_match(config.cwd.as_path(), latest_cwd.as_path()) {
+                if args.all
+                    || config.project_session_home.is_some()
+                    || cwds_match(
+                        config.cwd.as_path(),
+                        latest_thread_cwd(&thread).await.as_path(),
+                    )
+                {
                     // A usable SQLite candidate is authoritative. Scanning is reserved for a
                     // complete miss so successful `--last` lookups avoid auditing every rollout.
                     return Ok(Some(thread.id));
@@ -2410,7 +2415,8 @@ async fn resolve_resume_thread_id(
         return Ok(Some(session_id.to_string()));
     }
     if let Some(state_db) = state_db {
-        let cwd = (!args.all).then_some(config.cwd.as_path());
+        let cwd =
+            (!args.all && config.project_session_home.is_none()).then_some(config.cwd.as_path());
         let resolved = state_db
             .find_thread_by_exact_title(
                 session_id,
@@ -2424,9 +2430,9 @@ async fn resolve_resume_thread_id(
             return Ok(Some(thread.id.to_string()));
         }
         if let Some((_, session_meta)) =
-            find_thread_meta_by_name_str(&config.codex_home, session_id, Some(state_db.as_ref()))
+            find_thread_meta_by_name_str(config.session_home(), session_id, Some(state_db.as_ref()))
                 .await?
-            && (args.all || cwds_match(config.cwd.as_path(), &session_meta.meta.cwd))
+            && (cwd.is_none() || cwds_match(config.cwd.as_path(), &session_meta.meta.cwd))
         {
             return Ok(Some(session_meta.meta.id.to_string()));
         }

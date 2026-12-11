@@ -623,7 +623,7 @@ async fn run_resume_picker_with_launch_context(
         .then(|| {
             picker_cwd_filter(
                 config.cwd.as_path(),
-                /*show_all*/ false,
+                !uses_remote_workspace && config.project_session_home.is_some(),
                 uses_remote_workspace,
                 app_server.session.remote_cwd_override(),
             )
@@ -685,7 +685,7 @@ pub async fn run_fork_picker_with_app_server(
     let uses_remote_workspace = app_server.uses_remote_workspace();
     let cwd_filter = picker_cwd_filter(
         config.cwd.as_path(),
-        /*show_all*/ false,
+        !uses_remote_workspace && config.project_session_home.is_some(),
         uses_remote_workspace,
         app_server.remote_cwd_override(),
     );

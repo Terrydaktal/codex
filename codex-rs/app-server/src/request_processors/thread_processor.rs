@@ -4238,62 +4238,64 @@ impl ThreadRequestProcessor {
             .prepared_config
             .as_mut()
             .and_then(|prepared| prepared.history.take());
-        let (thread_history, resume_source_thread, history_fingerprint) = if let Some(history) = history {
-            (
-                self.resume_thread_from_history(history.as_slice()).await?,
-                None,
-                None,
-            )
-        } else {
-            let stored_thread = match stored_thread_from_running_probe {
-                Some(stored_thread) => *stored_thread,
-                None => {
-                    self.read_stored_thread_for_resume(
-                        &thread_id,
-                        path.as_ref(),
-                        /*include_history*/ false,
-                    )
-                    .await?
-                }
-            };
-            permit.check_id(stored_thread.thread_id)?;
-            if permit.is_shared() && !resume_permit::source_can_share(&stored_thread) {
-                retry.upgrade(permit).await?;
-                return Ok(ControlFlow::Continue(()));
-            }
-            thread_resume_account::check(
-                &self.config.features,
-                app_server_client_name.as_deref(),
-                &self.auth_manager,
-                &stored_thread,
-            )?;
-            let cached_history = if let Some(cached) = cached_history
-                && stored_thread.thread_id == cached.source.thread_id
-                && stored_thread.rollout_path == cached.source.rollout_path
-                && stored_thread.history_mode == cached.source.history_mode
-                && let Some(rollout_path) = stored_thread.rollout_path.as_ref()
-                && RolloutFingerprint::read(rollout_path).await == Some(cached.fingerprint)
-            {
-                Some((cached.history, cached.fingerprint))
+        let (thread_history, resume_source_thread, history_fingerprint) =
+            if let Some(history) = history {
+                (
+                    self.resume_thread_from_history(history.as_slice()).await?,
+                    None,
+                    None,
+                )
             } else {
-                None
+                let stored_thread = match stored_thread_from_running_probe {
+                    Some(stored_thread) => *stored_thread,
+                    None => {
+                        self.read_stored_thread_for_resume(
+                            &thread_id,
+                            path.as_ref(),
+                            /*include_history*/ false,
+                        )
+                        .await?
+                    }
+                };
+                permit.check_id(stored_thread.thread_id)?;
+                if permit.is_shared() && !resume_permit::source_can_share(&stored_thread) {
+                    retry.upgrade(permit).await?;
+                    return Ok(ControlFlow::Continue(()));
+                }
+                thread_resume_account::check(
+                    &self.config.features,
+                    app_server_client_name.as_deref(),
+                    &self.auth_manager,
+                    &stored_thread,
+                )?;
+                let cached_history = if let Some(cached) = cached_history
+                    && stored_thread.thread_id == cached.source.thread_id
+                    && stored_thread.rollout_path == cached.source.rollout_path
+                    && stored_thread.history_mode == cached.source.history_mode
+                    && let Some(rollout_path) = stored_thread.rollout_path.as_ref()
+                    && RolloutFingerprint::read(rollout_path).await == Some(cached.fingerprint)
+                {
+                    Some((cached.history, cached.fingerprint))
+                } else {
+                    None
+                };
+                let (thread_history, stored_thread, fingerprint) = match cached_history {
+                    Some((history, fingerprint)) => (history, stored_thread, Some(fingerprint)),
+                    None => {
+                        self.load_resume_initial_history_from_stored_thread(
+                            stored_thread,
+                            prepared_model_context,
+                        )
+                        .await?
+                    }
+                };
+                permit.check_id(stored_thread.thread_id)?;
+                if permit.is_shared() && !resume_permit::source_can_share(&stored_thread) {
+                    retry.upgrade(permit).await?;
+                    return Ok(ControlFlow::Continue(()));
+                }
+                (thread_history, Some(stored_thread), fingerprint)
             };
-            let (thread_history, stored_thread, fingerprint) = match cached_history {
-                Some((history, fingerprint)) => (history, stored_thread, Some(fingerprint)),
-                None => self
-                    .load_resume_initial_history_from_stored_thread(
-                        stored_thread,
-                        prepared_model_context,
-                    )
-                    .await?,
-            };
-            permit.check_id(stored_thread.thread_id)?;
-            if permit.is_shared() && !resume_permit::source_can_share(&stored_thread) {
-                retry.upgrade(permit).await?;
-                return Ok(ControlFlow::Continue(()));
-            }
-            (thread_history, Some(stored_thread), fingerprint)
-        };
         if let InitialHistory::Resumed(resumed) = &thread_history {
             permit.check_id(resumed.conversation_id)?;
         }
@@ -4418,6 +4420,39 @@ impl ThreadRequestProcessor {
         let history_cwd = history_settings
             .map(|settings| settings.cwd.to_path_buf())
             .or_else(|| thread_history.session_cwd());
+        let project_root = self
+            .config
+            .project_session_home
+            .as_ref()
+            .and_then(|home| codex_state::portable_project_root(home.as_path()));
+        let previous_roots = if project_root.is_some()
+            && let Some(state_db) = &self.state_db
+        {
+            state_db.previous_project_roots().await.map_err(|err| {
+                internal_error(format!("could not read previous project paths: {err}"))
+            })?
+        } else {
+            Vec::new()
+        };
+        let rebase_saved_path = |path: &Path| {
+            if let Some(root) = project_root
+                && !path.starts_with(root)
+                && let Some(suffix) = previous_roots
+                    .iter()
+                    .find_map(|old| path.strip_prefix(old).ok())
+            {
+                return root.join(suffix);
+            }
+            path.to_path_buf()
+        };
+        let history_cwd = if project_root.is_some() {
+            resume_source_thread
+                .as_ref()
+                .map(|thread| thread.cwd.clone())
+                .or_else(|| history_cwd.as_deref().map(rebase_saved_path))
+        } else {
+            history_cwd
+        };
         let mut runtime_workspace_roots = runtime_workspace_roots
             .map(native_runtime_workspace_roots)
             .transpose()?;
@@ -4448,16 +4483,19 @@ impl ThreadRequestProcessor {
             };
             if let Some((saved_cwd, saved_roots)) = saved_workspaces {
                 let resume_cwd = resolve_request_cwd(cwd.as_ref().map(PathBuf::from))?;
+                let saved_cwd = rebase_saved_path(saved_cwd);
+                let saved_roots: Vec<PathBuf> =
+                    saved_roots.into_iter().map(rebase_saved_path).collect();
                 // Retarget before validation so an explicit cwd can replace a
                 // startup cwd recorded on another operating system.
                 let restored_roots = path_utils::replace_path_and_deduplicate(
                     saved_roots,
-                    saved_cwd,
-                    resume_cwd.as_ref().map_or(saved_cwd, AbsolutePathBuf::as_path),
+                    &saved_cwd,
+                    resume_cwd.as_ref().map_or_else(|| saved_cwd.clone(), AbsolutePathBuf::to_path_buf),
                 )
                     .into_iter()
                     .map(|root| {
-                        AbsolutePathBuf::from_absolute_path_checked(root).map_err(|err| {
+                        AbsolutePathBuf::from_absolute_path_checked(&root).map_err(|err| {
                             invalid_params(format!(
                                 "cannot restore workspace root `{}` on this host: {err}. Pass `runtimeWorkspaceRoots` with valid local paths or an empty list.",
                                 root.display()

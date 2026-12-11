@@ -83,7 +83,7 @@ impl<'config> ThreadStoreBuilder<'config> {
                 );
                 if has_state_db && background_migration_enabled {
                     let startup_store = Arc::clone(&store);
-                    let codex_home = config.codex_home.to_path_buf();
+                    let codex_home = config.session_home().to_path_buf();
                     tokio::spawn(async move {
                         if let Err(err) = startup_store.migrate_rollouts_on_startup().await {
                             warn!("failed to migrate legacy rollouts on startup: {err}");
@@ -97,7 +97,7 @@ impl<'config> ThreadStoreBuilder<'config> {
                     });
                 } else if compression_enabled {
                     codex_rollout::spawn_rollout_compression_worker(
-                        config.codex_home.to_path_buf(),
+                        config.session_home().to_path_buf(),
                         codex_rollout::RolloutCompressionTrigger::Startup,
                     );
                 }

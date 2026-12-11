@@ -268,6 +268,11 @@ impl App {
                 }
             },
         };
+        if self.config.project_session_home != config.project_session_home {
+            return self.working_directory_error(
+                "This directory uses a different conversation store. Start Codex there in a separate shell.",
+            );
+        }
         let refreshed = if config.active_project.trust_level.is_none() {
             if let Some(message) = check_background_terminals(
                 app_server,

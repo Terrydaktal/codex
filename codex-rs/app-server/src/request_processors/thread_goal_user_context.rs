@@ -22,7 +22,7 @@ impl ThreadGoalRequestProcessor {
             |err| GoalServiceError::Internal(format!("failed to record goal instruction: {err}"));
         let writer_lock = Arc::new(self.writer_locks.acquire(thread_id).map_err(record_error)?);
         let path = codex_rollout::find_thread_path_by_id_str(
-            &self.config.codex_home,
+            self.config.session_home(),
             &thread_id.to_string(),
             self.state_db.as_deref(),
         )

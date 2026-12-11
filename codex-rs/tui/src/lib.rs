@@ -847,7 +847,7 @@ async fn lookup_session_target_with_app_server(
     };
     Ok(named_session_lookup::lookup(
         app_server,
-        config.codex_home.as_path(),
+        config.session_home().as_path(),
         id_or_name,
         &[named_session_lookup::SessionCollection::Active],
         &[resume_source_kinds(/*include_non_interactive*/ false)],
@@ -1015,7 +1015,13 @@ async fn resolve_startup_resume_or_fork_cwd(
         return Ok(ResolveCwdOutcome::Continue(None));
     };
     target_session.ensure_backend(backend_id)?;
-    let resume_cwd_mode = effective_resume_cwd_mode(local_settings.tui.resume_cwd, cwd_override);
+    let resume_cwd_mode = effective_resume_cwd_mode(
+        local_settings.tui.resume_cwd.or_else(|| {
+            (!uses_remote_workspace && config.project_session_home.is_some())
+                .then_some(ResumeCwdMode::Session)
+        }),
+        cwd_override,
+    );
     if requires_remote_cwd_override
         && cwd_override.is_none()
         && matches!(resume_cwd_mode, Some(ResumeCwdMode::Current))
@@ -1071,6 +1077,8 @@ fn latest_session_cwd_filter<'a>(
 
     if uses_remote_workspace {
         remote_cwd_override
+    } else if config.project_session_home.is_some() {
+        None
     } else {
         Some(config.cwd.as_path())
     }

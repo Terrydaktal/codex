@@ -44,7 +44,7 @@ impl ThreadGoalRequestProcessor {
         goal_service: Arc<GoalService>,
         config_manager: ConfigManager,
     ) -> Self {
-        let writer_locks = Arc::new(WriterLockCoordinator::new(&config.codex_home));
+        let writer_locks = Arc::new(WriterLockCoordinator::new(config.session_home()));
         Self {
             thread_manager,
             outgoing,
@@ -339,7 +339,7 @@ impl ThreadGoalRequestProcessor {
             }
         } else {
             let rollout_path = codex_rollout::find_thread_path_by_id_str(
-                &self.config.codex_home,
+                self.config.session_home(),
                 &thread_id.to_string(),
                 self.state_db.as_deref(),
             )
@@ -400,7 +400,7 @@ impl ThreadGoalRequestProcessor {
                 ))
             })?,
             None => codex_rollout::find_thread_path_by_id_str(
-                &self.config.codex_home,
+                self.config.session_home(),
                 &thread_id.to_string(),
                 self.state_db.as_deref(),
             )

@@ -1239,7 +1239,7 @@ impl Session {
             error!("Failed to create session: {e:#}");
             match e.downcast::<CodexErr>() {
                 Ok(error) => error,
-                Err(error) => map_session_init_error(&error, &config.codex_home),
+                Err(error) => map_session_init_error(&error, config.session_home()),
             }
         })?;
         if let Some(message) = initial_service_tier_warning {
@@ -6232,7 +6232,9 @@ impl Session {
         let Some(usage) = usage else {
             return;
         };
-        let record = self.persist_response_token_usage(turn_context, sampling_settings, response_id, usage).await;
+        let record = self
+            .persist_response_token_usage(turn_context, sampling_settings, response_id, usage)
+            .await;
         if let Some(model) = &record.model {
             self.forward_guardian_usage(turn_context, model, response_id, usage, incomplete_error)
                 .await;

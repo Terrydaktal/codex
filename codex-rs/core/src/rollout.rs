@@ -25,7 +25,7 @@ pub use codex_rollout::rollout_date_parts;
 
 impl codex_rollout::RolloutConfigView for Config {
     fn codex_home(&self) -> &std::path::Path {
-        self.codex_home.as_path()
+        self.session_home().as_path()
     }
 
     fn sqlite_config(&self) -> &codex_state::SqliteConfig {

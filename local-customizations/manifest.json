@@ -23,6 +23,12 @@
     "scripts/fork_version.py",
     "scripts/test_fork_version.py",
     "scripts/test_history_versioning.py",
+    "docs/project-local-sessions.md",
+    "scripts/migrate-project-sessions.py",
+    "scripts/test_migrate_project_sessions.py",
+    "scripts/test_project_session_runtime.py",
+    "codex-rs/core/src/config/project_sessions.rs",
+    "codex-rs/state/src/runtime/project_location.rs",
     "codex-rs/core/src/session/input_queue/recall.rs",
     "codex-rs/core/src/agent/fork_budget.rs",
     "codex-rs/core/src/agent/fork_budget_tests.rs",
@@ -212,6 +218,23 @@
         "daemon_eligibility_preserves_launch_options_and_explains_exclusions",
         "app_server_target_for_launch_prefers_explicit_remote_endpoint",
         "automatic_reconnect_restores_draft_and_routes_new_notifications"
+      ]
+    },
+    {
+      "id": "portable-project-conversations",
+      "owner": "codex-state",
+      "contract": "A private, explicitly opted-in project owns its rollouts and thread state in .codex/state, independent of project configuration and of global account and settings. Moving a legacy store or the project preserves IDs, paginated offsets and the selected workspace without rewriting history. Migration leaves the global original intact and never moves an active writer's store.",
+      "tests": [
+        "project_store_requires_private_opt_in_and_moves_with_the_tree",
+        "project_store_ignores_symlinked_config_and_supports_legacy_until_cutover",
+        "rebases_project_metadata_only_and_can_move_twice",
+        "test_relocation_leaves_configuration_and_store_bytes_intact",
+        "test_open_local_writer_defers_relocation",
+        "test_relocation_refuses_an_existing_destination_even_if_empty",
+        "test_relocation_does_not_follow_a_symlinked_config_directory",
+        "test_explicitly_preserves_an_empty_untracked_config_placeholder",
+        "test_dry_run_has_no_effects_and_apply_keeps_only_owned_threads",
+        "test_open_writer_prevents_project_publication"
       ]
     },
     {

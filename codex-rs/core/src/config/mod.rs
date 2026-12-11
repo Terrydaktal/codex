@@ -195,6 +195,7 @@ mod permission_path;
 mod permission_profile_catalog;
 mod permission_profile_selection;
 mod permissions;
+mod project_sessions;
 mod requirements;
 mod resolved_permission_profile;
 pub(crate) use guardian_policy::resolve_guardian_policy_text;
@@ -207,6 +208,7 @@ mod token_budget_startup;
 mod windows_sandbox_config;
 pub use crate::statsig::HostIdentity as StatsigHostIdentity;
 pub use crate::statsig::StatsigSurface;
+
 pub use auth_keyring::bootstrap_auth_config;
 pub use auth_keyring::resolve_bootstrap_auth_keyring_backend_kind;
 pub use codex_agent_roles::AgentRoleConfig;
@@ -242,6 +244,7 @@ pub use permissions::compile_permission_profile;
 pub(crate) use permissions::is_builtin_permission_profile_name;
 pub use permissions::network_proxy_config_from_profile_network;
 pub use permissions::resolve_permission_profile;
+pub use project_sessions::discover_project_session_home;
 pub(crate) use resolved_permission_profile::PermissionProfileState;
 pub use token_budget_startup::TokenBudgetStartupConfig;
 pub use windows_sandbox_config::PreparedWindowsSandboxConfig;
@@ -1051,6 +1054,8 @@ pub struct Config {
     /// Directory containing all Codex state (defaults to `~/.codex` but can be
     /// overridden by the `CODEX_HOME` environment variable).
     pub codex_home: AbsolutePathBuf,
+    /// Private project-local conversation data, when explicitly opted in.
+    pub project_session_home: Option<AbsolutePathBuf>,
 
     /// Resolved configuration shared by all Codex SQLite databases.
     pub sqlite: codex_state::SqliteConfig,
@@ -1764,6 +1769,12 @@ async fn config_toml_from_layers(layers: &ConfigLayerStack) -> std::io::Result<C
 }
 
 impl Config {
+    pub fn session_home(&self) -> &AbsolutePathBuf {
+        self.project_session_home
+            .as_ref()
+            .unwrap_or(&self.codex_home)
+    }
+
     pub(crate) fn thread_persistence_metadata(
         &self,
     ) -> codex_thread_store::ThreadPersistenceMetadata {
@@ -4645,13 +4656,25 @@ impl Config {
             .unwrap_or_else(|| codex_home.clone());
         let enforce_delete_on_nfs =
             unsafe_enforce_sqlite_journal_mode.is_some_and(|required| required.value);
+        let requirements = config_layer_stack.requirements_toml();
+        let project_session_home = if requirements.sqlite_home.is_none() {
+            discover_project_session_home(resolved_cwd.as_path())
+                .map(AbsolutePathBuf::try_from)
+                .transpose()?
+        } else {
+            None
+        };
         let mut sqlite = codex_state::SqliteConfig::from_sqlite_home_with_nfs_enforcement(
-            sqlite_home,
+            project_session_home.clone().unwrap_or_else(|| sqlite_home.clone()),
             enforce_delete_on_nfs,
         );
-        let requirements = config_layer_stack.requirements_toml();
         if cfg.log_dir.is_some() && requirements.sqlite_home.is_none() {
             sqlite = sqlite.with_local_logs_home(log_dir.clone());
+        } else if project_session_home.is_some() {
+            sqlite = sqlite.with_local_logs_home(sqlite_home.to_path_buf());
+        }
+        if project_session_home.is_some() {
+            sqlite = sqlite.with_portable_project_sessions();
         }
         let original_permission_profile = permission_profile.clone();
         apply_requirement_constrained_value(
@@ -4967,6 +4990,7 @@ impl Config {
             memories: memories_config,
             agent_interrupt_message_enabled,
             codex_home,
+            project_session_home,
             sqlite,
             log_dir,
             config_layer_stack,

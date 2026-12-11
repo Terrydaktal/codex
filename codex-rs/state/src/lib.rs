@@ -112,6 +112,7 @@ pub use runtime::model_ids::ModelIdStoreFuture;
 pub use runtime::model_ids::SessionModelIdMapping;
 pub use runtime::model_ids::SessionModelIdStore;
 pub use runtime::open_thread_history_db;
+pub use runtime::portable_project_root;
 pub use runtime::recovery::RuntimeDbBackup;
 pub use runtime::runtime_db_path_for_corruption_error;
 pub use runtime::sqlite_error_detail_is_lock;

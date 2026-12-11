@@ -77,7 +77,7 @@ pub(crate) async fn run(
     let thread_history_db_path = config.sqlite.thread_history_db_path();
     let thread_storage_before = if mode == RolloutMigrationMode::Apply && !json {
         thread_storage_bytes(
-            config.codex_home.as_path(),
+            config.session_home().as_path(),
             thread_history_db_path.as_path(),
         )
         .await
@@ -111,7 +111,7 @@ pub(crate) async fn run(
     let report = result?;
     let thread_storage = match thread_storage_before {
         Some(before) => thread_storage_bytes(
-            config.codex_home.as_path(),
+            config.session_home().as_path(),
             thread_history_db_path.as_path(),
         )
         .await

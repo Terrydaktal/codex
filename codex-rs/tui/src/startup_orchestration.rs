@@ -306,6 +306,13 @@ pub(super) async fn run_main_inner(
         cli.terminal_resume = None;
     }
 
+    if explicit_remote_endpoint.is_none()
+        && daemon_exclusion.is_none()
+        && let Some(cwd) = cli.cwd.clone().or_else(|| std::env::current_dir().ok())
+        && crate::legacy_core::config::discover_project_session_home(&cwd).is_some()
+    {
+        daemon_exclusion = Some("project-local conversation storage");
+    }
     let reuse_implicit_local_daemon = daemon_exclusion.is_none();
     let initial_screen = if cli.resume_picker || cli.fork_picker || cli.agents_overview {
         startup_draft::StartupDraftInitialScreen::SessionPicker
@@ -927,6 +934,7 @@ pub(super) async fn run_main_inner(
                     codex_app_server_daemon::telemetry::WINDOWS_DETACH_RESTRICTED
                 }
                 Some("daemon feature settings") => "daemon_compatibility",
+                Some("project-local conversation storage") => "project_sessions",
                 None if selection_reason == "auto_start_disabled" => {
                     "auto_start_disabled_no_daemon"
                 }

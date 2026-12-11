@@ -115,7 +115,7 @@ impl App {
             return;
         };
 
-        let codex_home = app_server.codex_home_path(&self.config.codex_home);
+        let codex_home = app_server.codex_home_path(self.config.session_home());
         match goal_files::objective_text_for_edit(app_server, codex_home.as_ref(), &goal.objective)
             .await
         {
@@ -137,7 +137,7 @@ impl App {
         draft: goal_files::GoalDraft,
         mode: ThreadGoalSetMode,
     ) {
-        let codex_home = app_server.codex_home_path(&self.config.codex_home);
+        let codex_home = app_server.codex_home_path(self.config.session_home());
         let mode = if matches!(mode, ThreadGoalSetMode::ConfirmIfExists) {
             let result = app_server.thread_goal_get(thread_id).await;
             if self.current_displayed_thread_id() != Some(thread_id) {

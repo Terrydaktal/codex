@@ -49,6 +49,8 @@ mod logs_maintenance;
 mod memories;
 mod memory_versions;
 pub(crate) mod model_ids;
+mod project_location;
+pub use project_location::portable_project_root;
 mod projects;
 mod queued_items;
 pub(crate) mod reclamation;
@@ -225,6 +227,19 @@ impl StateRuntime {
                 return Err(err);
             }
         };
+        if sqlite.portable_project_sessions
+            && let Err(err) = project_location::update(sqlite.home(), &pool, &goals_pool).await
+        {
+            close_sqlite_pools(&[
+                Some(pool.as_ref()),
+                logs_pool.as_deref(),
+                Some(goals_pool.as_ref()),
+                Some(memories_pool.as_ref()),
+                Some(queue_pool.as_ref()),
+            ])
+            .await;
+            return Err(err);
+        }
         let started = Instant::now();
         let backfill_state_result = ensure_backfill_state_row_in_pool(pool.as_ref()).await;
         crate::telemetry::record_init_result(

@@ -174,6 +174,7 @@ pub struct RuntimeDbPath {
 #[derive(Clone, Debug)]
 pub struct SqliteConfig {
     sqlite_home: AbsolutePathBuf,
+    pub(crate) portable_project_sessions: bool,
     local_logs_dir: Option<LocalLogsDir>,
     is_nfs: Arc<OnceCell<bool>>,
     logs_is_nfs: Arc<OnceCell<bool>>,
@@ -186,6 +187,7 @@ pub struct SqliteConfig {
 impl PartialEq for SqliteConfig {
     fn eq(&self, other: &Self) -> bool {
         self.sqlite_home == other.sqlite_home
+            && self.portable_project_sessions == other.portable_project_sessions
             && self.enforce_delete_on_nfs == other.enforce_delete_on_nfs
             && self.local_logs_dir.as_ref().map(LocalLogsDir::path)
                 == other.local_logs_dir.as_ref().map(LocalLogsDir::path)
@@ -212,6 +214,7 @@ impl SqliteConfig {
     ) -> Self {
         Self {
             sqlite_home,
+            portable_project_sessions: false,
             local_logs_dir: None,
             is_nfs: Arc::new(OnceCell::new()),
             logs_is_nfs: Arc::new(OnceCell::new()),
@@ -236,6 +239,11 @@ impl SqliteConfig {
 
     pub fn home(&self) -> &Path {
         self.sqlite_home.as_path()
+    }
+
+    pub fn with_portable_project_sessions(mut self) -> Self {
+        self.portable_project_sessions = true;
+        self
     }
 
     /// Select the logs directory without accessing it until its database is opened.
