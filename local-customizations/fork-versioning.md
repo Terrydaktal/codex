@@ -114,6 +114,14 @@ Linux bundles also retain the native `bwrap` sandbox companion.
 V8 archives/bindings use the existing package builder's pinned, checksum-verified
 artifact resolver; paired `RUSTY_V8_*` overrides remain supported.
 
+The authenticated 152.2.0 Unix binding download still declares a zero-byte
+inline TypedArray threshold, despite the archive's documented 64-byte Unix
+policy. The resolver keeps that download unchanged and atomically derives a
+binding copy with only this constant corrected. Other versions, Windows and
+explicit caller-provided pairs are untouched; unexpected layouts fail closed.
+Run the V8 boundary tests with `--features codex-v8-poc/sandbox` to match the
+sandbox-enabled package archive. Keep the 0/1/63/64/65-byte checks when porting.
+
 Ordinary Cargo builds also embed a fork version. Cached no-op builds keep their
 number. A new commit or changed source invalidates the build metadata; the
 fresh-release wrapper explicitly starts a new attempt even with unchanged source.

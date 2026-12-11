@@ -115,6 +115,17 @@
       ]
     },
     {
+      "id": "packaged-v8-native-binding-boundaries",
+      "owner": "codex-v8-poc/scripts/codex_package",
+      "contract": "The checksum-authenticated 152.2.0 Unix package uses a derived binding with the archive's 64-byte inline TypedArray limit. Keep authenticated downloads intact, reject unexpected layouts, leave Windows/other versions/explicit overrides alone, and test sandbox-enabled native boundary reads.",
+      "tests": [
+        "test_repairs_only_the_known_unix_constant_and_preserves_the_download",
+        "test_keeps_windows_other_versions_and_already_correct_bindings",
+        "test_rejects_unrecognized_layout_instead_of_guessing",
+        "reads_typed_array_contents_with_the_compiled_binding_size"
+      ]
+    },
+    {
       "id": "pending-enter-message-recall",
       "owner": "codex-tui/codex-app-server/codex-core",
       "contract": "Shift+Left keeps editing the local Tab queue and can also recall the newest pending Enter prompt. turn/recallInput atomically removes only the identified buffered input in the expected thread/turn; it never interrupts work or undoes committed history. Restore text/images only after server confirmation, preserve drafts and thread navigation, and leave uncertain/failed recalls recoverable.",

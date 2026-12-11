@@ -308,5 +308,70 @@ class FetchCodexV8ArtifactsTest(unittest.TestCase):
                 fetch.assert_not_called()
 
 
+class CompatibleCodexBindingTest(unittest.TestCase):
+    old = b"pub const v8__TYPED_ARRAY_MAX_SIZE_IN_HEAP: usize = 0;"
+    new = b"pub const v8__TYPED_ARRAY_MAX_SIZE_IN_HEAP: usize = 64;"
+
+    def test_repairs_only_the_known_unix_constant_and_preserves_the_download(
+        self,
+    ) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            binding = Path(directory) / "binding.rs"
+            original = (
+                b"// authenticated binding\n" + self.old + b"\n// other layouts\n"
+            )
+            binding.write_bytes(original)
+            spec = TARGET_SPECS["x86_64-unknown-linux-gnu"]
+            corrected = v8.compatible_codex_binding(spec, "152.2.0", binding)
+            self.assertNotEqual(corrected, binding)
+            self.assertEqual(binding.read_bytes(), original)
+            self.assertEqual(
+                corrected.read_bytes(), original.replace(self.old, self.new)
+            )
+            stamp = corrected.stat().st_mtime_ns
+            self.assertEqual(
+                v8.compatible_codex_binding(spec, "152.2.0", binding), corrected
+            )
+            self.assertEqual(corrected.stat().st_mtime_ns, stamp)
+            corrected.write_bytes(b"corrupt derived binding")
+            v8.compatible_codex_binding(spec, "152.2.0", binding)
+            self.assertEqual(
+                corrected.read_bytes(), original.replace(self.old, self.new)
+            )
+
+    def test_keeps_windows_other_versions_and_already_correct_bindings(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            binding = Path(directory) / "binding.rs"
+            binding.write_bytes(self.old)
+            windows = TARGET_SPECS["x86_64-pc-windows-msvc"]
+            unix = TARGET_SPECS["aarch64-apple-darwin"]
+            self.assertEqual(
+                v8.compatible_codex_binding(windows, "152.2.0", binding), binding
+            )
+            self.assertEqual(
+                v8.compatible_codex_binding(unix, "153.0.0", binding), binding
+            )
+            self.assertEqual(binding.read_bytes(), self.old)
+            binding.write_bytes(self.new)
+            self.assertEqual(
+                v8.compatible_codex_binding(unix, "152.2.0", binding), binding
+            )
+
+    def test_rejects_unrecognized_layout_instead_of_guessing(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            binding = Path(directory) / "binding.rs"
+            spec = TARGET_SPECS["x86_64-unknown-linux-gnu"]
+            for contents in [
+                b"missing",
+                self.old + self.old,
+                self.old.replace(b"0;", b"128;"),
+            ]:
+                with self.subTest(contents=contents):
+                    binding.write_bytes(contents)
+                    with self.assertRaisesRegex(RuntimeError, "Unexpected V8"):
+                        v8.compatible_codex_binding(spec, "152.2.0", binding)
+                    self.assertEqual(binding.read_bytes(), contents)
+
+
 if __name__ == "__main__":
     unittest.main()

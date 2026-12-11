@@ -46,8 +46,47 @@ def resolve_codex_v8_cargo_env(
     artifacts = fetch_codex_v8_artifacts(spec, cache_root=cache_root)
     return {
         "RUSTY_V8_ARCHIVE": str(artifacts.archive),
-        "RUSTY_V8_SRC_BINDING_PATH": str(artifacts.binding),
+        "RUSTY_V8_SRC_BINDING_PATH": str(
+            compatible_codex_binding(
+                spec, resolved_v8_crate_version(), artifacts.binding
+            )
+        ),
     }
+
+
+def compatible_codex_binding(spec: TargetSpec, version: str, binding: Path) -> Path:
+    """Repair the known 152.2.0 Unix binding constant after checksum validation.
+
+    The published archive has the 64-byte Unix policy documented in
+    third_party/v8/README.md, but its binding retained GN's zero-byte default.
+    Never alter the authenticated download or apply this to caller overrides.
+    """
+    if version != "152.2.0" or spec.is_windows:
+        return binding
+    old = b"pub const v8__TYPED_ARRAY_MAX_SIZE_IN_HEAP: usize = 0;"
+    new = b"pub const v8__TYPED_ARRAY_MAX_SIZE_IN_HEAP: usize = 64;"
+    original = binding.read_bytes()
+    if original.count(new) == 1 and old not in original:
+        return binding
+    if original.count(old) != 1 or new in original:
+        raise RuntimeError("Unexpected V8 152.2.0 Unix typed-array binding layout")
+    corrected = original.replace(old, new)
+    destination = binding.with_suffix(".codex-inline-array.rs")
+    if (
+        not destination.is_symlink()
+        and destination.is_file()
+        and destination.read_bytes() == corrected
+    ):
+        return destination
+    with tempfile.NamedTemporaryFile(dir=binding.parent, delete=False) as output:
+        temporary = Path(output.name)
+        try:
+            output.write(corrected)
+            output.flush()
+            temporary.replace(destination)
+        finally:
+            temporary.unlink(missing_ok=True)
+    return destination
 
 
 def fetch_codex_v8_artifacts(
