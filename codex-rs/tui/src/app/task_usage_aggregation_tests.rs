@@ -58,6 +58,8 @@ async fn descendant_usage_is_attributed_to_the_active_primary_turn() {
                 thread_id: root_thread_id.to_string(),
                 turn: codex_app_server_protocol::Turn {
                     id: root_turn_id.to_string(),
+                    client_turn_id: None,
+                    root_turn_id: None,
                     items_view: codex_app_server_protocol::TurnItemsView::Full,
                     items: Vec::new(),
                     status: codex_app_server_protocol::TurnStatus::InProgress,
@@ -69,9 +71,11 @@ async fn descendant_usage_is_attributed_to_the_active_primary_turn() {
             },
         ));
     app.primary_thread_id = Some(root_thread_id);
-    app.thread_event_channels
+    app.threads
+        .thread_event_channels
         .insert(root_thread_id, root_channel);
-    app.agent_navigation
+    app.threads
+        .agent_navigation
         .record_sub_agent_activity(SubAgentActivityDisplay {
             thread_id: child_thread_id,
             agent_path: "/root/child".to_string(),

@@ -179,7 +179,7 @@ fn vertical_motion_keeps_the_preferred_display_column() {
 }
 
 #[test]
-fn enter_without_a_mark_exits_but_enter_with_a_mark_copies_and_follows() {
+fn enter_without_a_mark_exits_but_enter_with_a_mark_keeps_the_selection() {
     let cells = vec![cell(&["copy me"])];
     let mut view = TranscriptView::default();
     render(&mut view, &cells);
@@ -200,8 +200,9 @@ fn enter_without_a_mark_exits_but_enter_with_a_mark_copies_and_follows() {
     ));
     assert!(matches!(
         view.handle_key(KeyCode::Enter.into(), &cells),
-        Some(ViewAction::CopyAndFollow(text)) if text == "c"
+        Some(ViewAction::Changed)
     ));
+    assert_eq!(view.selected_text(&cells).as_deref(), Some("c"));
 }
 
 #[test]

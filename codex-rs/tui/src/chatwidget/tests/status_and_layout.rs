@@ -1422,7 +1422,7 @@ async fn rate_limit_snapshots_keep_separate_entries_per_limit_id() {
             resets_at: Some(100),
         }),
         secondary: Some(RateLimitWindow {
-            used_percent: 8,
+            used_percent: 8.0,
             window_duration_mins: Some(10_080),
             resets_at: None,
         }),
@@ -1527,7 +1527,7 @@ async fn custom_provider_warns_from_turn_without_rate_limit_switch_prompt() {
     );
 
     usage.primary.as_mut().unwrap().window_duration_mins = None;
-    usage.primary.as_mut().unwrap().used_percent = 10;
+    usage.primary.as_mut().unwrap().used_percent = 10.0;
     chat.on_rolling_rate_limit_snapshot(usage);
     assert!(chat.usage_notice(/*width*/ 160).is_none());
 
@@ -2661,7 +2661,8 @@ async fn program_status_stays_working_when_input_acknowledges_an_active_goal() {
     let thread_id = start_active_goal_turn(&mut chat);
     let mut statuses = vec![chat.desired_program_status()];
     chat.on_task_complete(
-        /*last_agent_message*/ None, /*completion*/ None, /*from_replay*/ false,
+        /*last_agent_message*/ None, /*duration_ms*/ None, /*completion*/ None,
+        /*from_replay*/ false,
     );
     statuses.push(chat.desired_program_status());
     // App acknowledges input before the composer handles a non-interrupting key.

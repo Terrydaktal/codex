@@ -3111,10 +3111,11 @@ fn thread_start_params_with_reviewer(
         // projection. `None` asks current app servers to choose their default, which is paginated,
         // so local sessions must request legacy history explicitly. Remote app servers retain
         // paginated history because the server owns the canonical writer.
-        history_mode: (!config.ephemeral).then_some(match thread_params_mode {
-            ThreadParamsMode::Embedded => ThreadHistoryMode::Legacy,
-            ThreadParamsMode::Remote => ThreadHistoryMode::Paginated,
-        }),
+        history_mode: match thread_params_mode {
+            ThreadParamsMode::Embedded => (!config.ephemeral).then_some(ThreadHistoryMode::Legacy),
+            ThreadParamsMode::Remote => (!config.ephemeral).then_some(ThreadHistoryMode::Paginated),
+            ThreadParamsMode::Cloud => None,
+        },
         experimental_raw_events: matches!(thread_params_mode, ThreadParamsMode::Embedded),
         session_start_source,
         thread_source: Some(ThreadSource::User),
@@ -4419,7 +4420,10 @@ mod tests {
                 Some(serde_json::json!(true)),
             )
         );
-        for mode in [ThreadParamsMode::Embedded, ThreadParamsMode::Remote] {
+        for (mode, expected_history_mode) in [
+            (ThreadParamsMode::Embedded, ThreadHistoryMode::Legacy),
+            (ThreadParamsMode::Remote, ThreadHistoryMode::Paginated),
+        ] {
             let mut app_server =
                 crate::start_embedded_app_server_for_picker(&server_config).await?;
             app_server.thread_params_mode = mode;
@@ -4429,10 +4433,6 @@ mod tests {
             let thread = app_server
                 .thread_read(started.session.thread_id, /*include_turns*/ false)
                 .await?;
-            let expected_history_mode = match mode {
-                ThreadParamsMode::Embedded => ThreadHistoryMode::Legacy,
-                ThreadParamsMode::Remote => ThreadHistoryMode::Paginated,
-            };
             assert_eq!(
                 thread.history_mode, expected_history_mode,
                 "{mode:?} thread history mode"

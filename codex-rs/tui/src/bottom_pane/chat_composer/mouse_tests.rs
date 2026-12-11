@@ -244,7 +244,7 @@ fn ctrl_c_copies_mouse_selection_after_editor_reflow() {
 }
 
 #[test]
-fn selection_release_copies_and_keeps_the_editable_selection() {
+fn unconfirmed_explicit_copy_keeps_the_editable_selection() {
     let (mut composer, _rx) = new_test_composer();
     composer.insert_str("hello world");
     let area = Rect::new(
@@ -252,12 +252,6 @@ fn selection_release_copies_and_keeps_the_editable_selection() {
     );
     composer.render(area, &mut Buffer::empty(area));
     let (x, y) = composer.cursor_pos(area).unwrap();
-    let release = MouseEvent {
-        kind: Up(Left),
-        column: x - 6,
-        row: y,
-        modifiers: KeyModifiers::NONE,
-    };
     for (kind, column) in [
         (Down(Left), x - 11),
         (MouseEventKind::Drag(Left), x - 6),
@@ -266,17 +260,15 @@ fn selection_release_copies_and_keeps_the_editable_selection() {
         mouse(&mut composer, area, kind, column, y);
     }
 
-    let selection_copy = crate::tui::SelectionCopy::on_select(
-        /*clipboard*/ true, /*primary*/ true, /*clear_selection*/ false,
-    );
-    let owner = std::sync::Arc::new(());
-    let retained = std::sync::Arc::downgrade(&owner);
     assert_eq!(
-        composer.copy_selection_on_release(release, selection_copy, |text, policy| {
-            assert_eq!((text, policy), ("hello", selection_copy));
-            (Ok(CopyStatus::Confirmed), Some(owner))
-        }),
-        Some((5, Some(Ok(CopyStatus::Confirmed))))
+        composer.copy_selection(
+            &TuiEvent::Key(KeyEvent::new(KeyCode::Char('c'), KeyModifiers::CONTROL)),
+            |text| {
+                assert_eq!(text, "hello");
+                Ok(CopyStatus::Unconfirmed)
+            }
+        ),
+        Some((5, Ok(CopyStatus::Unconfirmed)))
     );
 
     let mut buffer = Buffer::empty(area);
@@ -294,16 +286,14 @@ fn selection_release_copies_and_keeps_the_editable_selection() {
             true, true, true, true, true, false, false, false, false, false, false
         ]
     );
-    assert!(retained.upgrade().is_some());
 
     composer.insert_str("X");
     assert_eq!(composer.current_text(), "X world");
-    assert!(retained.upgrade().is_none());
 }
 
 #[test]
-fn selection_release_reports_only_clipboard_result() {
-    for (clipboard, expected) in [(true, Some(Ok(CopyStatus::Pending(7)))), (false, None)] {
+fn explicit_copy_retains_selection_until_clipboard_confirmation() {
+    for id in [7, 8] {
         let (mut composer, _rx) = new_test_composer();
         composer.insert_str("hello world");
         let area = Rect::new(
@@ -311,12 +301,6 @@ fn selection_release_reports_only_clipboard_result() {
         );
         composer.render(area, &mut Buffer::empty(area));
         let (x, y) = composer.cursor_pos(area).unwrap();
-        let release = MouseEvent {
-            kind: Up(Left),
-            column: x - 6,
-            row: y,
-            modifiers: KeyModifiers::NONE,
-        };
         for (kind, column) in [
             (Down(Left), x - 11),
             (MouseEventKind::Drag(Left), x - 6),
@@ -325,17 +309,18 @@ fn selection_release_reports_only_clipboard_result() {
             mouse(&mut composer, area, kind, column, y);
         }
         let selection = composer.draft.textarea.mouse_selection_range();
-        let policy = crate::tui::SelectionCopy::on_select(
-            clipboard, /*primary*/ true, /*clear_selection*/ false,
-        );
         assert_eq!(
-            composer.copy_selection_on_release(release, policy, |text, actual| {
-                assert_eq!((text, actual), ("hello", policy));
-                (Ok(CopyStatus::Pending(7)), Some(std::sync::Arc::new(())))
-            }),
-            Some((5, expected))
+            composer.copy_selection(
+                &TuiEvent::Key(KeyEvent::new(KeyCode::Char('c'), KeyModifiers::CONTROL)),
+                |text| {
+                    assert_eq!(text, "hello");
+                    Ok(CopyStatus::Pending(id))
+                }
+            ),
+            Some((5, Ok(CopyStatus::Pending(id))))
         );
-        composer.finish_copy(&(7, Ok(CopyStatus::Confirmed)), /*current*/ true);
         assert_eq!(composer.draft.textarea.mouse_selection_range(), selection);
+        composer.finish_copy(&(id, Ok(CopyStatus::Confirmed)), /*current*/ true);
+        assert_eq!(composer.draft.textarea.mouse_selection_range(), None);
     }
 }

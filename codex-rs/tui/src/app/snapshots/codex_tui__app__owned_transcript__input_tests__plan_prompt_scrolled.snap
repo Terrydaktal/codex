@@ -2,8 +2,6 @@
 source: tui/src/app/owned_transcript_input_tests.rs
 expression: scrolled
 ---
-  • Plan step 36
-  • Plan step 37
   • Plan step 38
   • Plan step 39
   • Plan step 40
@@ -16,6 +14,8 @@ expression: scrolled
           non-cached-input: 0 (0%)
           normal-output:    0 (0%)
           reasoning-output: 0 (0%)
+• files created 0 · deleted 0 · modified 0 · lines +0 / -0
+• time wall 0ms · finished 2026-01-01 00:00:00
 
 
   Implement this plan?

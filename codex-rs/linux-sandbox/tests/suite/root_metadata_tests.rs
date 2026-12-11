@@ -77,8 +77,14 @@ async fn root_metadata_symlinks_cannot_reopen_approved_denials() {
                private_mount: &str,
                codex_target: &str,
                script: &str| {
+        // The outer namespace already mounts /usr read-only. Mirror that in the
+        // policy so its synthetic uid 0 does not make the system bwrap look mutable.
+        let mut policy = policy.clone();
+        policy
+            .entries
+            .push(path_entry("/usr", FileSystemAccessMode::Read));
         let profile =
-            PermissionProfile::from_runtime_permissions(policy, NetworkSandboxPolicy::Enabled);
+            PermissionProfile::from_runtime_permissions(&policy, NetworkSandboxPolicy::Enabled);
         let mut command = Command::new(&bwrap);
         command
             .args("--unshare-user --uid 0 --gid 0 --die-with-parent --tmpfs /".split_whitespace());

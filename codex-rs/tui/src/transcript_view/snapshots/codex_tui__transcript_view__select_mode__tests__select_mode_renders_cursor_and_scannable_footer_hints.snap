@@ -55,8 +55,8 @@ Buffer {
         x: 6, y: 0, fg: Reset, bg: Reset, underline: Reset, modifier: NONE,
     ]
 }
-marked wide: arrows/hjkl/w/b/e/shift+arrows move · home/end/0/$/g/G/⌃home/⌃end ends · pgup/pgdn/⌃b/⌃f/⌃u/⌃d page · v/space/V mark · o swap · / find · y/⌃c copy · enter copy & latest · esc clear · q close
-marked: y/⌃c copy · enter copy & latest · esc clear · q close
+marked wide: arrows/hjkl/w/b/e/shift+arrows move · home/end/0/$/g/G/⌃home/⌃end ends · pgup/pgdn/⌃b/⌃f/⌃u/⌃d page · v/space/V mark · o swap · / find · y/⌃c copy · esc clear · q close
+marked: arrows/hjkl move · o swap · y/⌃c copy · esc clear · q close
 find:
 Buffer {
     area: Rect { x: 0, y: 0, width: 32, height: 6 },

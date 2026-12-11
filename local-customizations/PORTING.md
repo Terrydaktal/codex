@@ -56,6 +56,15 @@ Then run the focused tests relevant to any conflicts resolved during the port.
 Because the customization changes `core`, `protocol`, and app-server behavior,
 a complete `just test` is the final validation when practical.
 
+Helper lookup must return an executable path rather than the program from an
+`assert_cmd::Command`: Cargo target runners prefix that command, so its program
+can be `env` instead of the helper. Preserve the helper-launch regressions both
+with and without a target runner.
+
+The root-metadata fixture runs as synthetic uid 0 in an outer namespace. Its
+inner policy must mirror the outer read-only `/usr` mount so trusted system
+bubblewrap remains discoverable; keep all denied-path assertions intact.
+
 ## Patch layout
 
 Git history on `main` is canonical. Keep each independently reviewable fix in
@@ -212,6 +221,9 @@ Keep GPT-5.6 mappings separate so historical rollouts retain the rates that
 applied to their recorded model IDs. The exact-rate regressions live in
 `chatwidget/task_usage_tests.rs`; `scripts/test_bootstrap_model_rates.py` also
 exercises real reconciliation, response deduplication and account isolation.
+
+On the 0.166 port, `ThreadItem` wraps `ThreadItemPayload` plus timing metadata;
+match custom summary variants on the payload and preserve upstream timestamps.
 
 The normal reasoning picker contains Max and Ultra directly; do not restore a
 separate “More reasoning” submenu. Advanced choices still route through the

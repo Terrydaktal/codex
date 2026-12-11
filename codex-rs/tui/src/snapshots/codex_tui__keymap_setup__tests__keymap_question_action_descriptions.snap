@@ -7,7 +7,7 @@ expression: descriptions
   Edit Queued Message · Chat
   Current shift-left, alt-up · Default keymap
   Config `tui.keymap.chat.edit_queued_message`
-  Move forward through questions, then edit queued or recall pending input.
+  Move forward through questions, then edit the last queued or pending message.
 
 
   Edit Shortcut

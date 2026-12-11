@@ -126,6 +126,7 @@ async fn automatic_reconnect_restores_draft_and_routes_new_notifications() -> Re
                     }}, "origins": {}, "layers": []})
                     }
                     "configRequirements/read" => json!({"requirements": null}),
+                    "thread/recordTaskUsage" => json!({}),
                     "thread/start" | "thread/resume" => {
                         let starting = request.method == "thread/start";
                         if !starting {
@@ -152,7 +153,9 @@ async fn automatic_reconnect_restores_draft_and_routes_new_notifications() -> Re
                                 params["sandboxPolicy"],
                                 params["permissions"]
                             ]),
-                            json!(["on-request", {"type": "readOnly", "networkAccess": false}, null])
+                            // A writable resume adopts the destination thread's current
+                            // policy; it must not reimpose the initial read-only settings.
+                            json!(["never", null, null])
                         );
                         json!({"turn": {"id": "fresh", "items": [], "status": "inProgress", "error": null}})
                     }

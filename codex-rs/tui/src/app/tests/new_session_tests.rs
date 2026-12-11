@@ -333,6 +333,7 @@ async fn cloud_fresh_session_refreshes_account_without_project_config() -> Resul
                 turns: Vec::new(),
                 blocks_direct_input: false,
                 task_tools_available: false,
+                history_notice: None,
             },
             config: app.config.clone(),
             local_settings: app.local_settings.clone(),
@@ -512,7 +513,7 @@ async fn new_session_on_same_provider_preserves_quota_and_pending_recovery() -> 
         app.chat_widget.queued_user_message_texts(),
         ["after recovery"]
     );
-    snapshot.primary.as_mut().unwrap().used_percent = 60;
+    snapshot.primary.as_mut().unwrap().used_percent = 60.0;
     let reply = AppEvent::RateLimitsLoaded {
         request_id,
         origin: RateLimitRefreshOrigin::Recovery,
@@ -2653,6 +2654,7 @@ async fn fresh_session_saves_input_restored_by_a_queued_interrupt() -> Result<()
             turns: Vec::new(),
             blocks_direct_input: false,
             task_tools_available: false,
+            history_notice: None,
         },
         config: app.config.clone(),
         local_settings: app.local_settings.clone(),

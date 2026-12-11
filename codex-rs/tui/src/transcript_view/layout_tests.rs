@@ -472,8 +472,8 @@ async fn fullscreen_image_previews_follow_layout_without_entering_text_surfaces(
             .is_none()
     );
 
-    // An inspected image only appears after its existing activity control is expanded.
-    assert!(view.toggle_disclosure_at(&cells, /*column*/ 4, /*row*/ 1));
+    // The detailed transcript reveals inspected pixels without click-to-expand controls.
+    view.set_presentation(/*detailed*/ true, HistoryRenderMode::Rich);
     view.image_protocol = None;
     view.render(area, &mut buf, &cells);
     let text: Vec<_> = (0..cells.len())
@@ -519,12 +519,7 @@ async fn fullscreen_image_previews_follow_layout_without_entering_text_surfaces(
     );
 
     view.render(area, &mut buf, &cells);
-    let control_row = view
-        .visible
-        .iter()
-        .position(|visible| visible.layout.disclosure_row() == Some(visible.row))
-        .unwrap() as u16;
-    assert!(view.toggle_disclosure_at(&cells, /*column*/ 4, control_row));
+    view.set_presentation(/*detailed*/ false, HistoryRenderMode::Rich);
     view.render(area, &mut buf, &cells);
 
     // Raw mode and unsupported terminals reserve no rows, even after rich previews were cached.

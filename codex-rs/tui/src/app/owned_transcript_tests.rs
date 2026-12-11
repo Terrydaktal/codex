@@ -2012,7 +2012,6 @@ async fn chat_scroll_keys_move_one_wrapped_row_and_preserve_the_draft() -> Resul
 }
 
 #[tokio::test]
-async fn fullscreen_composer_mouse_copy_and_input_ownership() -> Result<()> {
 async fn fullscreen_composer_explicit_copy_and_input_ownership() -> Result<()> {
     let mut app = crate::app::test_support::make_test_app().await;
     app.local_settings.tui.copy_on_select = CopyOnSelect::Always;
@@ -2061,7 +2060,6 @@ async fn fullscreen_composer_explicit_copy_and_input_ownership() -> Result<()> {
         TuiEvent::Key(KeyEvent::new(KeyCode::Char('c'), KeyModifiers::SUPER)),
         TuiEvent::Key(KeyEvent::new(KeyCode::Char('c'), KeyModifiers::CONTROL)),
         TuiEvent::Key(KeyEvent::new(KeyCode::Insert, KeyModifiers::CONTROL)),
-        mouse(Down(Right), x + 2, y),
     ];
     let mut selection_frames = Vec::new();
     for (index, event) in copy_events.iter().enumerate() {

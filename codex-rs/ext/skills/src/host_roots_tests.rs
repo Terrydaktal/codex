@@ -472,6 +472,12 @@ async fn repo_ancestry_without_project_marker_does_not_walk_parents() {
     let cwd = outer.join("nested/inner");
     fs::create_dir_all(outer.join(".agents/skills")).expect("create outer skills");
     fs::create_dir_all(cwd.join(".agents/skills")).expect("create cwd skills");
+    // A host can have a .git marker above the temporary directory. Use an
+    // isolated marker name so this fixture really has no project root.
+    let config = toml::from_str("project_root_markers = ['.codex-test-absent-project-root']")
+        .expect("valid marker config");
+    let mut layer = user_layer(&absolute(temp_dir.path()));
+    layer.config = config;
 
     // Sandbox runners can put a .git marker above the temporary directory.
     // Probe for an absent fixture marker while retaining the real ancestor search.

@@ -2283,6 +2283,7 @@ async fn cloud_startup_loss_holds_input_and_preserves_event_order() -> Result<()
                 turns: Vec::new(),
                 blocks_direct_input: false,
                 task_tools_available: false,
+                history_notice: None,
             }),
         )
         .await?;
@@ -2384,6 +2385,7 @@ async fn cloud_startup_loss_holds_input_and_preserves_event_order() -> Result<()
                             turns: Vec::new(),
                             blocks_direct_input: false,
                             task_tools_available: false,
+                            history_notice: None,
                         };
                         app.replace_chat_widget_with_app_server_thread(
                             &mut tui,
@@ -10316,9 +10318,11 @@ async fn command_center_shared_writer_open_requests_and_failure_preservation() -
             assert_eq!(
                 (
                     app.runtime_approval_policy_override,
-                    app.runtime_permission_profile_override.as_ref()
+                    app.runtime_permission_profile_override
+                        .as_ref()
+                        .is_none_or(|profile| profile.matches_config(&app.config))
                 ),
-                (None, None)
+                (None, true)
             );
             assert_eq!(
                 app.threads.thread_event_channels[&thread_id].attachment(),

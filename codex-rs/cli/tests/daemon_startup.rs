@@ -80,11 +80,6 @@ async fn bedrock_onboarding_leaves_a_running_daemon_untouched() -> Result<()> {
 }
 
 async fn daemon_startup(command: &str) -> Result<()> {
-    #[cfg(windows)]
-    let elevated = codex_app_server_daemon::is_elevated()?;
-    #[cfg(not(windows))]
-    let elevated = false;
-    let elevated_launch = command.starts_with("elevated");
     let codex = codex_utils_cargo_bin::cargo_bin("codex")?.canonicalize()?;
     let workspace = tempfile::tempdir()?;
     let workspace_path = workspace.path().canonicalize()?;
@@ -246,7 +241,7 @@ async fn daemon_startup(command: &str) -> Result<()> {
             codex.clone()
         };
         let spawned = codex_utils_pty::spawn_pty_process(
-            &program.to_string_lossy(),
+            program.as_os_str(),
             &args,
             &workspace_path,
             &env,
@@ -258,12 +253,10 @@ async fn daemon_startup(command: &str) -> Result<()> {
             codex_utils_pty::ChildFds::Inherited(&[]),
         )
         .await?;
-        let exit = spawned.exit_rx;
         let session = spawned.session;
         let writer = session.writer_sender();
         let mut stdout = spawned.stdout_rx;
         let mut output = String::new();
-        let mut initial_agents_screen = String::new();
         let mut screen = vt100::Parser::new(
             /*rows*/ 40, /*cols*/ 120, /*scrollback_len*/ 0,
         );

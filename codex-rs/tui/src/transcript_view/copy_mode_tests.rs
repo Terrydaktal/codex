@@ -88,7 +88,7 @@ fn navigate_copy_resize_and_exit() {
             .text
             .to_string(), @"
     Copy code block
-    ↑/↓/j/k select · g/G ends · enter copy · esc close
+    ↑/↓/j/k select · g/G ends · ctrl+c copy · esc close
     "
     );
     render(&mut view, &cells, /*width*/ 14, /*height*/ 8);
@@ -99,6 +99,7 @@ fn navigate_copy_resize_and_exit() {
         "Latest **plan**\n\n> assistant quote\n\n```rust\nassistant code\n```"
     );
     let selected = view.selected_text(&cells).unwrap();
+    let position = view.position;
     view.copy_selected_text_with(
         &cells,
         &selected,
@@ -106,7 +107,7 @@ fn navigate_copy_resize_and_exit() {
         |_, _| Ok(CopyStatus::Confirmed),
     )
     .unwrap();
-    assert!(view.is_following());
+    assert_eq!(view.position, position);
     view.begin_copy_mode(&cells, /*guard*/ None);
     for (key, expected) in [
         ('g', "old code\n"),
@@ -183,7 +184,7 @@ fn user_messages_support_vim_navigation_without_an_assistant_response() {
         view.footer_with_navigation(/*width*/ 60, crate::motion::MotionMode::Reduced, "")
             .unwrap().text.to_string(), @"
     Copy user message
-    ↑/↓/j/k select · g/G ends · enter copy · esc close
+    ↑/↓/j/k select · g/G ends · ctrl+c copy · esc close
     "
     );
 }
@@ -345,7 +346,7 @@ fn copy_source_survives_raw_rich_rendering_and_whitespace_normalization() {
 }
 
 #[test]
-fn copy_completion_keeps_payload_count_and_follow_intent() {
+fn copy_completion_keeps_payload_count_and_reading_position() {
     let cells: Vec<Arc<dyn HistoryCell>> = vec![Arc::new(AgentMarkdownCell::new(
         "**bold**".into(),
         Path::new("/"),
@@ -354,6 +355,7 @@ fn copy_completion_keeps_payload_count_and_follow_intent() {
         let mut view = TranscriptView::default();
         render(&mut view, &cells, /*width*/ 40, /*height*/ 5);
         view.begin_copy_mode(&cells, /*guard*/ None);
+        let position = view.position;
         let selected = view.selected_text(&cells).unwrap();
         view.copy_selected_text_with(
             &cells,
@@ -370,11 +372,10 @@ fn copy_completion_keeps_payload_count_and_follow_intent() {
                     &(7, Ok(CopyStatus::Confirmed)),
                     /*current*/ true
                 ),
-                Some(true)
+                Some(false)
             );
-            view.jump_to_latest();
         }
-        assert!(view.is_following());
+        assert_eq!(view.position, position);
         let area = ratatui::layout::Rect::new(
             /*x*/ 0, /*y*/ 0, /*width*/ 40, /*height*/ 1,
         );

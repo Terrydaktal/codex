@@ -1,6 +1,7 @@
 //! File attachments must own their bytes before an accepted message waits in a queue.
 
 use super::*;
+use crate::chatwidget::clipboard::ClipboardPasteContext;
 use crate::clipboard_paste::MAX_CLIPBOARD_IMAGE_DATA_URL_BYTES;
 use crate::image_attachment::snapshot_image_file;
 use base64::Engine;
@@ -22,11 +23,11 @@ fn image_url(bytes: &[u8]) -> String {
 }
 
 fn paste_file(chat: &mut ChatWidget, path: &Path) {
-    chat.clipboard_image_paster = || {
+    chat.clipboard_image_paster = Some(|| {
         Err(PasteImageError::NoImage(
             "test has no clipboard image".into(),
         ))
-    };
+    });
     chat.handle_paste(path.to_string_lossy().into_owned());
 }
 
@@ -195,7 +196,7 @@ async fn file_image_snapshot_mixes_with_clipboard_bytes_in_a_queued_message() {
     chat.thread_id = Some(ThreadId::new());
     handle_turn_started(&mut chat, "original-turn");
     paste_file(&mut chat, &path);
-    chat.clipboard_image_paster = || {
+    chat.clipboard_image_paster = Some(|| {
         Ok((
             image_url(&png_bytes([0, 255, 0, 255])),
             PastedImageInfo {
@@ -204,8 +205,9 @@ async fn file_image_snapshot_mixes_with_clipboard_bytes_in_a_queued_message() {
                 encoded_format: crate::clipboard_paste::EncodedImageFormat::Png,
             },
         ))
-    };
-    chat.paste_image();
+    });
+    chat.paste_image(ClipboardPasteContext::Composer, /*text_fallback*/ None)
+        .expect("clipboard image");
     chat.handle_key_event(KeyEvent::from(KeyCode::Tab));
     std::fs::remove_file(&path).unwrap();
 

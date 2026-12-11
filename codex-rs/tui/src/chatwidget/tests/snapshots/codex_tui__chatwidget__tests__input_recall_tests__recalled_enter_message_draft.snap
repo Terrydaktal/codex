@@ -7,7 +7,7 @@ expression: "render_bottom_popup(&chat, 80)"
 • Messages to be submitted after next tool call (press esc to interrupt and send
   immediately)
   ↳ keep pending
-    shift+← recall pending message
+    ⇧← recall pending message
 
 › accidental Enter
   current draft

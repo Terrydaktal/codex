@@ -322,7 +322,7 @@ async fn ctrl_t_expands_command_output_and_returns_to_compact_preview() -> Resul
     let (row, hint) = compact
         .lines()
         .enumerate()
-        .find(|(_, line)| line.contains("ctrl+t to expand"))
+        .find(|(_, line)| line.contains("⌃t to expand"))
         .expect("compact output advertises the transcript shortcut");
     let column = hint.find('+').expect("omitted output count") as u16;
     for kind in [

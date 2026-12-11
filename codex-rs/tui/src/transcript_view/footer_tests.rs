@@ -226,7 +226,7 @@ fn loading_preserves_selected_content_and_copy_action() {
         ),
     );
     insta::assert_snapshot!(view.footer(/*width*/ 38, MotionMode::Reduced).unwrap().text.to_string(),
-        @"ctrl+c copy · esc clear");
+        @"⌃c copy · esc clear · Retry: ⌥</⌃home");
 }
 
 #[test]

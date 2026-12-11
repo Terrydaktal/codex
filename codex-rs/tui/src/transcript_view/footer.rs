@@ -100,9 +100,7 @@ impl TranscriptView {
                     format!(
                         "arrows/hjkl/w/b/e/shift+arrows move · home/end/0/$/g/G/⌃home/⌃end ends · pgup/pgdn/⌃b/⌃f/⌃u/⌃d page · v/space/V mark · o swap · / find · y/{copy} copy · esc clear · q close"
                     ),
-                    format!(
-                        "arrows/hjkl move · o swap · y/{copy} copy · esc clear · q close"
-                    ),
+                    format!("arrows/hjkl move · o swap · y/{copy} copy · esc clear · q close"),
                     format!("y/{copy} copy · esc clear · q close"),
                     "ctrl+c copy · q close".to_owned(),
                 ]

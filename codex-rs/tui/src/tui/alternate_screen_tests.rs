@@ -507,15 +507,18 @@ fn keyboard_only_pagers_restore_picker_input_without_a_screen_transition() {
 
 #[cfg(not(windows))]
 #[test]
-fn failed_pager_capture_setup_restores_requested_and_actual_picker_policy() {
+fn failed_overlay_input_setup_restores_terminal_owned_picker_policy() {
     let screen = AlternateScreen::default();
     let mut output = Vec::new();
     enter_with_mouse_enabled(&screen, &mut output, /*capture_mouse*/ false).unwrap();
     let mut writer = FailOnce {
         output,
-        sequence: b"\x1b[?1000h\x1b[?1002h\x1b[?1003h",
+        sequence: b"\x1b[?1007h",
         failed: false,
     };
+    screen
+        .input_configured
+        .store(/*val*/ false, Ordering::Relaxed);
     let mut input = MouseCapture::Inherit;
     let error = input
         .apply(
@@ -577,7 +580,9 @@ fn identical_default_request_retries_after_failed_fallback_cleanup() {
         failed_setup: false,
         failed_cleanup: false,
     };
-    enter_with_mouse_enabled(&screen, &mut writer, /*capture_mouse*/ false).unwrap();
+    screen
+        .input_configured
+        .store(/*val*/ false, Ordering::Relaxed);
     let mut input = MouseCapture::Inherit;
     let result = input.apply(
         &screen,
@@ -587,7 +592,7 @@ fn identical_default_request_retries_after_failed_fallback_cleanup() {
     );
     assert_eq!(result.unwrap_err().to_string(), "partial setup");
     assert!(input == MouseCapture::Inherit);
-    assert!(screen.mouse_active.load(Ordering::Relaxed));
+    assert!(!screen.mouse_active.load(Ordering::Relaxed));
     assert!(!screen.input_configured.load(Ordering::Relaxed));
     input
         .apply(

@@ -48,28 +48,25 @@ pub fn cargo_bin(name: &str) -> Result<PathBuf, CargoBinError> {
             return resolve_bin_from_env(key, value);
         }
     }
-    match assert_cmd::Command::cargo_bin(name) {
-        Ok(cmd) => {
-            let mut path = PathBuf::from(cmd.get_program());
-            if !path.is_absolute() {
-                path = std::env::current_dir()
-                    .map_err(|source| CargoBinError::CurrentDir { source })?
-                    .join(path);
-            }
-            if path.exists() {
-                Ok(path)
-            } else {
-                Err(CargoBinError::ResolvedPathDoesNotExist {
-                    key: "assert_cmd::Command::cargo_bin".to_owned(),
-                    path,
-                })
-            }
-        }
-        Err(err) => Err(CargoBinError::NotFound {
+    // Resolve the executable path, not a launch command. Command::cargo_bin
+    // prepends CARGO_TARGET_*_RUNNER; get_program would return that runner.
+    let mut path = assert_cmd::cargo::cargo_bin(name);
+    if !path.is_absolute() {
+        path = std::env::current_dir()
+            .map_err(|source| CargoBinError::CurrentDir { source })?
+            .join(path);
+    }
+    if path.is_file() {
+        Ok(path)
+    } else {
+        Err(CargoBinError::NotFound {
             name: name.to_owned(),
             env_keys,
-            fallback: format!("assert_cmd fallback failed: {err}"),
-        }),
+            fallback: format!(
+                "assert_cmd fallback binary does not exist: {}",
+                path.display()
+            ),
+        })
     }
 }
 

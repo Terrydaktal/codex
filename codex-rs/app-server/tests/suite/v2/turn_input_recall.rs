@@ -55,6 +55,7 @@ async fn recall_removes_only_pending_input_without_interrupting_the_turn(
             name: "barrier".to_string(),
             description: "Wait until the test releases this call".to_string(),
             input_schema: json!({"type":"object", "properties":{}, "additionalProperties":false}),
+            output_schema: None,
             defer_loading: false,
         })]),
         ..Default::default()
@@ -98,6 +99,7 @@ async fn recall_removes_only_pending_input_without_interrupting_the_turn(
                         text_elements: vec![],
                     }],
                     responsesapi_client_metadata: None,
+                    responsesapi_client_metadata_patch: None,
                     additional_context: None,
                 },
             })

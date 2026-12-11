@@ -1,5 +1,5 @@
 use super::*;
-use codex_app_server_protocol::ThreadItem;
+use codex_app_server_protocol::ThreadItemPayload;
 use codex_app_server_protocol::UserInput as ApiUserInput;
 use codex_protocol::ThreadId;
 use codex_protocol::items::AgentMessageContent;
@@ -32,12 +32,15 @@ fn legacy_turn_replay_restores_materialized_paginated_messages() {
         memory_citation: None,
         delivery: None,
         questions: None,
+        moderation: None,
     });
     let items = vec![
         RolloutItem::EventMsg(EventMsg::TurnStarted(TurnStartedEvent {
             turn_id: turn_id.to_string(),
+            client_turn_id: None,
             root_turn_id: None,
             trace_id: None,
+            turn_attribution: None,
             started_at: None,
             model_context_window: None,
             collaboration_mode_kind: Default::default(),
@@ -48,6 +51,7 @@ fn legacy_turn_replay_restores_materialized_paginated_messages() {
             item: user_item,
             started_at_ms: None,
             completed_at_ms: 1,
+            content_token_count: None,
         })),
         RolloutItem::EventMsg(EventMsg::ItemCompleted(ItemCompletedEvent {
             thread_id,
@@ -55,9 +59,12 @@ fn legacy_turn_replay_restores_materialized_paginated_messages() {
             item: agent_item,
             started_at_ms: None,
             completed_at_ms: 2,
+            content_token_count: None,
         })),
         RolloutItem::EventMsg(EventMsg::TurnComplete(TurnCompleteEvent {
             turn_id: turn_id.to_string(),
+            client_turn_id: None,
+            root_turn_id: None,
             last_agent_message: Some("restored answer".to_string()),
             error: None,
             started_at: None,
@@ -73,9 +80,10 @@ fn legacy_turn_replay_restores_materialized_paginated_messages() {
         turns
             .into_iter()
             .flat_map(|turn| turn.items)
+            .map(|item| item.payload)
             .collect::<Vec<_>>(),
         vec![
-            ThreadItem::UserMessage {
+            ThreadItemPayload::UserMessage {
                 id: "item-1".to_string(),
                 client_id: None,
                 content: vec![ApiUserInput::Text {
@@ -83,13 +91,14 @@ fn legacy_turn_replay_restores_materialized_paginated_messages() {
                     text_elements: Vec::new(),
                 }],
             },
-            ThreadItem::AgentMessage {
+            ThreadItemPayload::AgentMessage {
                 id: "item-2".to_string(),
                 text: "restored answer".to_string(),
                 phase: None,
                 memory_citation: None,
                 delivery: None,
                 questions: None,
+                moderation: None,
             },
         ]
     );

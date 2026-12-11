@@ -101,7 +101,8 @@ async fn program_status_does_not_treat_replayed_results_as_new_or_hide_follow_up
     let (mut chat, _rx, _op_rx) = make_chatwidget_manual(/*model_override*/ None).await;
     handle_turn_started(&mut chat, "old-turn");
     chat.on_task_complete(
-        /*last_agent_message*/ None, /*completion*/ None, /*from_replay*/ true,
+        /*last_agent_message*/ None, /*duration_ms*/ None, /*completion*/ None,
+        /*from_replay*/ true,
     );
     let replayed = chat.desired_program_status();
     handle_turn_started(&mut chat, "live-turn");

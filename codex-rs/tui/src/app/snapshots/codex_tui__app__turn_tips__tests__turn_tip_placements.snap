@@ -1,6 +1,5 @@
 ---
 source: tui/src/app/turn_tips_tests.rs
-assertion_line: 387
 expression: "crate::chatwidget::tests::helpers::normalize_snapshot_paths(screens.join(\"\\n\\n\"))"
 ---
 working=true, response rows=1, 80x12
@@ -40,24 +39,24 @@ working=false, response rows=1, 80x12
   ? for shortcuts
 
 working=false, response rows=1, 80x24
-
 › Show a response.
 
 
 Response row 0
 
 • Done.
+
+────────────────────────────────────────────────────────────────────────────────
+• weekly limit remaining:   100%
+• tokens: total:            0
+          cached-input:     0
+          non-cached-input: 0
+          normal-output:    0
+          reasoning-output: 0
+• files created 0 · deleted 0 · modified 0 · lines +0 / -0
+• time wall [duration] · finished [completion time]
+────────────────────────────────────────────────────────────────────────────────
   └ Tip: Try /help.
-
-  Worked for [duration] • [completion time]
-
-
-
-
-
-
-
-
 
 
 › Ask Codex to do anything
@@ -66,25 +65,25 @@ Response row 0
   ? for shortcuts
 
 Completion tip selected, 80x24
-
 › Show a response.
 
 
 Response row 0
 
 • Done.
+
+────────────────────────────────────────────────────────────────────────────────
+• weekly limit remaining:   100%
+• tokens: total:            0
+          cached-input:     0
+          non-cached-input: 0
+          normal-output:    0
+          reasoning-output: 0
+• files created 0 · deleted 0 · modified 0 · lines +0 / -0
+• time wall [duration] · finished [completion time]
+────────────────────────────────────────────────────────────────────────────────
   └ Tip: Try /help.
-
-  Worked for [duration] • [completion time]
-
-
-
-
-
-
-
-
-                                                               Copying 5 chars…
+                                                    Selecting text · esc cancel
 
 › Ask Codex to do anything
 

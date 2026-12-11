@@ -65,7 +65,7 @@ fn rendered_selection_preserves_unicode_links_and_the_selected_revision() {
 }
 
 #[test]
-fn release_copy_and_cross_surface_drags_use_only_visible_text() {
+fn explicit_copy_and_cross_surface_drags_use_only_visible_text() {
     let status = Rect::new(
         /*x*/ 0, /*y*/ 0, /*width*/ 8, /*height*/ 1,
     );
@@ -83,10 +83,12 @@ fn release_copy_and_cross_surface_drags_use_only_visible_text() {
     buffer[padding].bg = ratatui::style::Color::DarkGray;
     selection.handle_event(&mouse(Down(Left), /*column*/ 0, /*row*/ 0), &buffer);
     selection.handle_event(&mouse(Drag(Left), /*column*/ 19, /*row*/ 1), &buffer);
-    let Some(RegionAction::Selection(ViewAction::CopyOnSelect(text))) =
-        selection.handle_event(&mouse(Up(Left), /*column*/ 19, /*row*/ 1), &buffer)
-    else {
-        panic!("release must copy the selected status row");
+    selection.handle_event(&mouse(Up(Left), /*column*/ 19, /*row*/ 1), &buffer);
+    let Some(RegionAction::Selection(ViewAction::Copy(text))) = selection.handle_event(
+        &TuiEvent::Key(KeyEvent::new(KeyCode::Char('c'), KeyModifiers::CONTROL)),
+        &buffer,
+    ) else {
+        panic!("Ctrl+C must copy the selected status row");
     };
     assert_eq!(text, "commit…");
     selection.render(&mut buffer);

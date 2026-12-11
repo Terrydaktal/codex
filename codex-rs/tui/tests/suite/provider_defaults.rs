@@ -51,17 +51,14 @@ async fn resume_lists_all_providers_and_fork_keeps_provider_filter() -> Result<(
             let mut args = vec![action, "--all"];
             if embedded {
                 args.push("--no-daemon");
+            } else {
+                args.extend(["--remote", remote_endpoint.as_str()]);
             }
             if last {
                 args.push("--last");
             }
             if explicit {
-                args.extend([
-                    "--remote",
-                    remote_endpoint.as_str(),
-                    "-c",
-                    "model_provider=\"openai\"",
-                ]);
+                args.extend(["-c", "model_provider=\"openai\""]);
             }
             let case = format!("{action}: embedded={embedded}, last={last}, explicit={explicit}");
             let mut terminal = PtyCodex::start_cli(&cwd, home, &args)?;

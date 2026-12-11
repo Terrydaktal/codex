@@ -99,12 +99,12 @@ async fn select_enter_closes_and_remapped_action_marks_in_the_inline_overlay() -
             .begin_copy_mode(&ordinary.cells, /*guard*/ None)
     );
     ordinary.handle_event(&mut tui, TuiEvent::Key(KeyCode::Enter.into()))?;
-    if let Some((id, close_overlay)) = ordinary.pending_follow_close {
-        assert!(close_overlay);
-        ordinary.browsing_footer = None;
-        ordinary.finish_pending_copy(&(id, Ok(crate::clipboard_copy::CopyStatus::Confirmed)));
-    }
-    assert!(ordinary.is_done());
+    assert!(ordinary.pending_follow_close.is_none());
+    assert!(!ordinary.is_done());
+    assert_eq!(
+        ordinary.view.selected_text(&ordinary.cells).as_deref(),
+        Some("copy me")
+    );
 
     Ok(())
 }
@@ -349,7 +349,7 @@ async fn focus_loss_stops_edge_drag_and_preserves_selection_after_focus_returns(
     row 05
     row 06
     row 07
-    ctrl+c copy · esc clear
+    ⌃c copy · esc clear
     ");
     overlay.view.jump_to_latest();
     overlay.render(area, &mut Buffer::empty(area));

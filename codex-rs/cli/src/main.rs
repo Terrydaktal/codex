@@ -66,9 +66,9 @@ mod exec_server_args_tests;
 mod marketplace_cmd;
 mod mcp_cmd;
 mod mcp_login;
-mod migrate_nfs_db;
 #[cfg(all(target_os = "linux", target_env = "gnu"))]
 mod memory_allocator;
+mod migrate_nfs_db;
 mod migrate_rollouts;
 mod plugin_cmd;
 mod queue_cmd;

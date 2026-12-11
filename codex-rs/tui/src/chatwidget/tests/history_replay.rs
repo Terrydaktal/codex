@@ -132,7 +132,7 @@ async fn resumed_initial_messages_render_history() {
 #[tokio::test]
 async fn cold_resume_skips_historical_patch_previews_but_thread_snapshots_restore_them() {
     let (mut chat, mut rx, _ops) = make_chatwidget_manual(/*model_override*/ None).await;
-    let completed_patch = || AppServerThreadItem::FileChange {
+    let completed_patch = || AppServerThreadItemPayload::FileChange {
         id: "patch-1".to_string(),
         changes: vec![FileUpdateChange {
             path: "src/main.rs".to_string(),

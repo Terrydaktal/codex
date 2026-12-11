@@ -8,7 +8,7 @@ Buffer {
         "• Messages to be submitted after next tool call ",
         "  (press f12 to interrupt and send immediately) ",
         "  ↳ Please continue.                            ",
-        "    shift+← recall pending message              ",
+        "    ⇧← recall pending message                   ",
     ],
     styles: [
         x: 0, y: 0, fg: Reset, bg: Reset, underline: Reset, modifier: DIM,
@@ -20,7 +20,7 @@ Buffer {
         x: 0, y: 2, fg: Reset, bg: Reset, underline: Reset, modifier: DIM,
         x: 20, y: 2, fg: Reset, bg: Reset, underline: Reset, modifier: NONE,
         x: 4, y: 3, fg: Reset, bg: Reset, underline: Reset, modifier: BOLD,
-        x: 11, y: 3, fg: Reset, bg: Reset, underline: Reset, modifier: DIM,
-        x: 34, y: 3, fg: Reset, bg: Reset, underline: Reset, modifier: NONE,
+        x: 6, y: 3, fg: Reset, bg: Reset, underline: Reset, modifier: DIM,
+        x: 29, y: 3, fg: Reset, bg: Reset, underline: Reset, modifier: NONE,
     ]
 }

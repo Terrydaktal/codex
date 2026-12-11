@@ -213,7 +213,10 @@ fn mouse_release_leaves_clipboard_ownership_unchanged_for_legacy_copy_settings()
             ));
         }
         let release = mouse(MouseEventKind::Up(MouseButton::Left), /*column*/ 14);
-        assert!(matches!(view.handle_mouse(release, &cells), Some(ViewAction::Changed)));
+        assert!(matches!(
+            view.handle_mouse(release, &cells),
+            Some(ViewAction::Changed)
+        ));
         assert_eq!(
             view.selected_text(&cells).as_deref(),
             Some("visit the café")

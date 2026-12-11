@@ -16,7 +16,26 @@
   },
   "initial_history_rewrites": 4,
   "initial_rebases": 4,
-  "events": [],
+  "events": [
+    {
+      "kind": "rebase",
+      "recorded_at": "2026-11-18T09:04:15.760225+00:00",
+      "old_version": "0.159.1-fork4.4.0",
+      "new_version": "0.166.0-fork5.4.0",
+      "old_base": "8e68a98ef03cdde76d2e6800791ebdf1b3b95b24",
+      "new_base": "6ff1e1ca3b30fc8b914720681fcf5fe62e95f856",
+      "head": "8c657646415fa512fd30f0d47ea0077f3fd68854"
+    },
+    {
+      "kind": "rebase",
+      "recorded_at": "2026-12-11T22:18:14.309068+00:00",
+      "old_version": "0.166.0-fork5.4.0",
+      "new_version": "0.177.1-fork6.4.0",
+      "old_base": "6ff1e1ca3b30fc8b914720681fcf5fe62e95f856",
+      "new_base": "68bee04c62461278e97c4b88a9b04770aaa8539b",
+      "head": "dd0d5e907e02a25f5615149813f0d816077483a5"
+    }
+  ],
   "format": "UPSTREAM-forkREBASES.HISTORY_REWRITES.COMMITS-BUILD",
   "historical_rebase_count_is_complete": false,
   "rebase_count_basis": "Four evidenced transitions across five customized upstream versions, checked against archived HEAD logs and customization manifests. These are upstream ports, not four proven literal git rebase invocations; completeness is unknown.",

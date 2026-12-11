@@ -1,8 +1,8 @@
 {
   "schema_version": 1,
   "upstream": {
-    "base_commit": "8e68a98ef03cdde76d2e6800791ebdf1b3b95b24",
-    "version": "0.159.1"
+    "base_commit": "68bee04c62461278e97c4b88a9b04770aaa8539b",
+    "version": "0.177.1"
   },
   "generated_paths": [
     "codex-rs/Cargo.lock",
@@ -95,6 +95,23 @@
         "collect_background_incomplete_does_not_publish_foreground_usage",
         "response_usage_preserves_totals_when_background_and_foreground_turns_interleave",
         "async_compaction_reuses_pending_work"
+      ]
+    },
+    {
+      "id": "root-metadata-denials-in-nested-user-namespace",
+      "owner": "codex-linux-sandbox",
+      "contract": "The nested root-metadata fixture mirrors its outer read-only /usr mount in the inner policy so synthetic uid 0 can use trusted system bubblewrap. Private and metadata symlink denials, explicit reopenings and fail-closed writable aliases remain asserted without changing production enforcement.",
+      "tests": [
+        "root_metadata_symlinks_cannot_reopen_approved_denials"
+      ]
+    },
+    {
+      "id": "cargo-helper-path-with-a-target-runner",
+      "owner": "codex-utils-cargo-bin/codex-app-server",
+      "contract": "Binary lookup returns the native helper path, never the configured Cargo target runner. Exercise existing helper-launch integration regressions with CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_RUNNER set to the test-only trust-environment wrapper; keep direct launches covered too.",
+      "tests": [
+        "thread_start_unloads_after_requesting_connection_closes_during_mcp_startup",
+        "app_server_shares_flag_selected_grpc_code_mode_host_across_threads"
       ]
     },
     {

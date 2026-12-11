@@ -77,9 +77,13 @@ async fn clipboard_image_shortcuts_submit_captured_bytes_without_rereading_clipb
         chat.clipboard_image_paster = Some(clipboard_image);
         assert!(matches!(
             chat.handle_key_event(KeyEvent::new(KeyCode::Char('v'), modifiers)),
-            KeyEventAction::PasteImage
+            KeyEventAction::PasteImage { .. }
         ));
-        chat.paste_image(crate::chatwidget::clipboard::ClipboardPasteContext::Composer, None).unwrap();
+        chat.paste_image(
+            crate::chatwidget::clipboard::ClipboardPasteContext::Composer,
+            None,
+        )
+        .unwrap();
         chat.clipboard_image_paster = Some(|| panic!("submission must not reread the clipboard"));
 
         chat.handle_key_event(KeyEvent::from(KeyCode::Enter));
@@ -98,7 +102,11 @@ async fn clipboard_image_queued_before_session_keeps_its_snapshot() {
     let (mut chat, _rx, mut op_rx) = make_chatwidget_manual(/*model_override*/ None).await;
     chat.set_queue_submissions_until_session_configured(/*queue*/ true);
     chat.clipboard_image_paster = Some(clipboard_image);
-    chat.paste_image(crate::chatwidget::clipboard::ClipboardPasteContext::Composer, None).unwrap();
+    chat.paste_image(
+        crate::chatwidget::clipboard::ClipboardPasteContext::Composer,
+        None,
+    )
+    .unwrap();
     chat.handle_key_event(KeyEvent::from(KeyCode::Enter));
     assert_no_submit_op(&mut op_rx);
     assert_eq!(
@@ -124,7 +132,12 @@ async fn clipboard_image_queued_before_session_keeps_its_snapshot() {
 async fn clipboard_image_survives_startup_draft_handoff() {
     let (mut source, _rx, _op_rx) = make_chatwidget_manual(/*model_override*/ None).await;
     source.clipboard_image_paster = Some(clipboard_image);
-    source.paste_image(crate::chatwidget::clipboard::ClipboardPasteContext::Composer, None).unwrap();
+    source
+        .paste_image(
+            crate::chatwidget::clipboard::ClipboardPasteContext::Composer,
+            None,
+        )
+        .unwrap();
     source.insert_str("keep this draft");
     let snapshot = source.bottom_pane.composer_draft_snapshot();
     let mut draft = Some(snapshot.clone());
@@ -144,7 +157,11 @@ async fn clipboard_image_inline_placeholders_relabel_local_images_and_can_be_rem
     chat.clipboard_image_paster = Some(clipboard_image);
     chat.bottom_pane
         .attach_image(test_path_buf("/tmp/local-image.png"));
-    chat.paste_image(crate::chatwidget::clipboard::ClipboardPasteContext::Composer, None).unwrap();
+    chat.paste_image(
+        crate::chatwidget::clipboard::ClipboardPasteContext::Composer,
+        None,
+    )
+    .unwrap();
     assert_eq!(chat.bottom_pane.composer_text(), "[Image #2][Image #1]");
     assert_chatwidget_snapshot!(
         "clipboard_image_selected_with_local_image",
@@ -170,8 +187,16 @@ async fn clipboard_images_insert_at_cursor_and_delete_only_the_matching_bytes() 
     chat.clipboard_image_paster = Some(clipboard_image);
     chat.insert_str("before after");
     chat.bottom_pane.set_composer_cursor(/*cursor*/ 7);
-    chat.paste_image(crate::chatwidget::clipboard::ClipboardPasteContext::Composer, None).unwrap();
-    chat.paste_image(crate::chatwidget::clipboard::ClipboardPasteContext::Composer, None).unwrap();
+    chat.paste_image(
+        crate::chatwidget::clipboard::ClipboardPasteContext::Composer,
+        None,
+    )
+    .unwrap();
+    chat.paste_image(
+        crate::chatwidget::clipboard::ClipboardPasteContext::Composer,
+        None,
+    )
+    .unwrap();
     assert_eq!(
         chat.bottom_pane.composer_text(),
         "before [Image #1][Image #2]after"
@@ -202,7 +227,11 @@ async fn clipboard_image_relabels_multiple_dropped_images_without_label_collisio
         chat.bottom_pane
             .attach_image(test_path_buf(&format!("/tmp/image-{index}.png")));
     }
-    chat.paste_image(crate::chatwidget::clipboard::ClipboardPasteContext::Composer, None).unwrap();
+    chat.paste_image(
+        crate::chatwidget::clipboard::ClipboardPasteContext::Composer,
+        None,
+    )
+    .unwrap();
     assert_eq!(
         chat.bottom_pane.composer_text(),
         "[Image #2][Image #3][Image #4][Image #1]"
@@ -227,8 +256,16 @@ async fn clipboard_image_relabels_multiple_dropped_images_without_label_collisio
 async fn clipboard_image_external_edit_preserves_atomic_placeholders_and_removes_deleted_images() {
     let (mut chat, _rx, _op_rx) = make_chatwidget_manual(/*model_override*/ None).await;
     chat.clipboard_image_paster = Some(clipboard_image);
-    chat.paste_image(crate::chatwidget::clipboard::ClipboardPasteContext::Composer, None).unwrap();
-    chat.paste_image(crate::chatwidget::clipboard::ClipboardPasteContext::Composer, None).unwrap();
+    chat.paste_image(
+        crate::chatwidget::clipboard::ClipboardPasteContext::Composer,
+        None,
+    )
+    .unwrap();
+    chat.paste_image(
+        crate::chatwidget::clipboard::ClipboardPasteContext::Composer,
+        None,
+    )
+    .unwrap();
     chat.apply_external_edit("only [Image #2] remains".into());
     assert_eq!(chat.bottom_pane.composer_text(), "only [Image #1] remains");
     assert_eq!(chat.remote_image_urls(), vec![clipboard_image().unwrap().0]);
@@ -242,7 +279,11 @@ async fn clipboard_image_external_edit_preserves_atomic_placeholders_and_removes
 async fn clipboard_image_merged_queued_drafts_keep_distinct_inline_labels() {
     let (mut chat, _rx, _op_rx) = make_chatwidget_manual(/*model_override*/ None).await;
     chat.clipboard_image_paster = Some(clipboard_image);
-    chat.paste_image(crate::chatwidget::clipboard::ClipboardPasteContext::Composer, None).unwrap();
+    chat.paste_image(
+        crate::chatwidget::clipboard::ClipboardPasteContext::Composer,
+        None,
+    )
+    .unwrap();
     let draft = chat.bottom_pane.composer_draft_snapshot();
     let message = UserMessage {
         text: draft.text,
@@ -272,7 +313,11 @@ async fn clipboard_image_does_not_become_a_selectable_remote_row() {
     chat.clipboard_image_paster = Some(clipboard_image);
     chat.bottom_pane
         .set_remote_image_urls(vec!["https://example.com/old.png".into()]);
-    chat.paste_image(crate::chatwidget::clipboard::ClipboardPasteContext::Composer, None).unwrap();
+    chat.paste_image(
+        crate::chatwidget::clipboard::ClipboardPasteContext::Composer,
+        None,
+    )
+    .unwrap();
     assert_eq!(chat.bottom_pane.composer_text(), "[Image #2]");
     chat.bottom_pane.set_composer_cursor(/*cursor*/ 0);
     chat.handle_key_event(KeyEvent::from(KeyCode::Up));
@@ -300,7 +345,13 @@ async fn oversized_clipboard_image_does_not_replace_the_draft_or_paste_a_path() 
     chat.insert_str("keep this draft");
     chat.clipboard_image_paster = Some(|| {
         let (_, info) = clipboard_image()?;
-        Ok((format!("data:image/png;base64,{}", "x".repeat(MAX_CLIPBOARD_IMAGE_DATA_URL_BYTES + 1)), info))
+        Ok((
+            format!(
+                "data:image/png;base64,{}",
+                "x".repeat(MAX_CLIPBOARD_IMAGE_DATA_URL_BYTES + 1)
+            ),
+            info,
+        ))
     });
     drain_insert_history(&mut rx);
 
@@ -325,11 +376,15 @@ async fn clipboard_image_does_not_change_draft_for_a_text_only_model() {
             .input_modalities
             .retain(|modality| *modality != InputModality::Image);
     }
-    chat.model_catalog = Arc::new(ModelCatalog::new(models));
+    chat.model_catalog = Arc::new(ModelCatalog::new(models, /*provider*/ None));
     chat.clipboard_image_paster = Some(clipboard_image);
     chat.insert_str("keep this draft");
 
-    chat.paste_image(crate::chatwidget::clipboard::ClipboardPasteContext::Composer, None).unwrap();
+    chat.paste_image(
+        crate::chatwidget::clipboard::ClipboardPasteContext::Composer,
+        None,
+    )
+    .unwrap();
 
     assert_eq!(chat.bottom_pane.composer_text(), "keep this draft");
     assert!(chat.remote_image_urls().is_empty());

@@ -243,6 +243,10 @@ async fn command_start_before_message_completion_does_not_duplicate_preamble() -
             .filter(|cell| {
                 !cell.as_any().is::<crate::history_cell::SessionInfoCell>()
                     && !cell.as_any().is::<crate::history_cell::UserHistoryCell>()
+                    // Completion footers are persisted asynchronously and have their own
+                    // replay coverage; this test checks message/tool ordering only.
+                    && !cell.as_any().is::<crate::history_cell::FinalMessageSeparator>()
+                    && !cell.as_any().is::<crate::chatwidget::task_usage::TaskUsageSummaryHistoryCell>()
             })
             .map(|cell| {
                 let lines = cell.display_lines(/*width*/ 80);
@@ -260,13 +264,12 @@ async fn command_start_before_message_completion_does_not_duplicate_preamble() -
                 }
             })
             .collect::<Vec<_>>()
-            .join("\n");
+            .join("\n").trim().to_string();
         insta::allow_duplicates! {
-            insta::assert_snapshot!(transcript_snapshot, @r"
+            insta::assert_snapshot!(transcript_snapshot, @"
             • I’ll inspect the relevant streaming path first.
             • Ran echo fixture-output
             • Finished.
-              Worked for [duration] • [completion time]
             ");
         }
     }

@@ -27,7 +27,8 @@ async fn initial_prompt_recall_precedes_cross_session_history() {
         chat.bottom_pane
             .set_history_metadata(thread_id, /*log_id*/ 7, /*entry_count*/ 1);
         chat.initial_user_message =
-            create_initial_user_message(Some("CURRENT_A".into()), Vec::new(), Vec::new());
+            create_initial_user_message(Some("CURRENT_A".into()), Vec::new(), Vec::new())
+                .expect("initial prompt");
 
         chat.submit_initial_user_message_if_pending();
         chat.submit_initial_user_message_if_pending();
@@ -102,20 +103,15 @@ async fn initial_prompt_recall_precedes_cross_session_history() {
 }
 
 #[tokio::test]
-async fn initial_prompt_image_preparation_preserves_recall_metadata() {
+async fn initial_prompt_image_snapshot_preserves_recall_metadata() {
     let directory = tempfile::tempdir().unwrap();
     let path = directory.path().join("image.png");
     image::RgbImage::new(/*width*/ 1, /*height*/ 1)
         .save(&path)
         .unwrap();
     let placeholder = "[Image #1]";
-    for (input, elements, recalled_text, placeholder_start) in [
-        (
-            "describe",
-            Vec::new(),
-            "describe [Image #1]",
-            "describe ".len(),
-        ),
+    for (input, elements, recalled_text) in [
+        ("describe", Vec::new(), "describe"),
         (
             "[Image #1] describe",
             vec![TextElement::new(
@@ -123,7 +119,6 @@ async fn initial_prompt_image_preparation_preserves_recall_metadata() {
                 Some(placeholder.into()),
             )],
             "[Image #1] describe",
-            0,
         ),
     ] {
         let (mut chat, mut events, mut ops) = make_chatwidget_manual(/*model_override*/ None).await;
@@ -132,25 +127,18 @@ async fn initial_prompt_image_preparation_preserves_recall_metadata() {
         chat.bottom_pane
             .set_history_metadata(thread_id, /*log_id*/ 7, /*entry_count*/ 1);
         chat.snapshot_local_images = true;
-        let text_elements = vec![TextElement::new(
-            (placeholder_start..placeholder_start + placeholder.len()).into(),
-            Some(placeholder.into()),
-        )];
+        let text_elements = elements.clone();
         chat.initial_user_message =
-            create_initial_user_message(Some(input.into()), vec![path.clone()], elements);
+            create_initial_user_message(Some(input.into()), vec![path.clone()], elements)
+                .expect("initial image prompt");
+        let image_urls = chat
+            .initial_user_message
+            .as_ref()
+            .unwrap()
+            .remote_image_urls
+            .clone();
 
         chat.submit_initial_user_message_if_pending();
-        assert!(chat.pending_image_submission.is_some());
-        tokio::time::timeout(Duration::from_secs(10), async {
-            loop {
-                if let AppEvent::ImagesPrepared(id) = events.recv().await.unwrap() {
-                    chat.on_images_prepared(id);
-                    break;
-                }
-            }
-        })
-        .await
-        .expect("initial image preparation");
         assert_matches!(next_submit_op(&mut ops), Op::UserTurn { items, .. }
         if items.iter().any(|item| matches!(item, UserInput::Text { text, .. } if text == input)));
         chat.submit_initial_user_message_if_pending();
@@ -166,15 +154,14 @@ async fn initial_prompt_image_preparation_preserves_recall_metadata() {
                 recalled.text,
                 recalled.text_elements,
                 recalled.local_images,
+                recalled.remote_image_urls,
                 recalled.pending_pastes
             ),
             (
                 recalled_text.into(),
                 text_elements,
-                vec![LocalImageAttachment {
-                    placeholder: placeholder.into(),
-                    path: path.clone()
-                }],
+                Vec::new(),
+                image_urls,
                 Vec::new()
             ),
         );
@@ -185,16 +172,6 @@ async fn initial_prompt_image_preparation_preserves_recall_metadata() {
         );
 
         chat.handle_key_event(KeyCode::Enter.into());
-        tokio::time::timeout(Duration::from_secs(10), async {
-            loop {
-                if let AppEvent::ImagesPrepared(id) = events.recv().await.unwrap() {
-                    chat.on_images_prepared(id);
-                    break;
-                }
-            }
-        })
-        .await
-        .expect("recalled image preparation");
         assert_matches!(next_submit_op(&mut ops), Op::UserTurn { items, .. }
         if items.iter().any(|item| matches!(item, UserInput::Image { .. })));
     }
