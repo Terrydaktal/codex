@@ -124,8 +124,10 @@ where
     let mut should_update_area = false;
     let last_cursor_pos = terminal.last_known_cursor_pos;
 
-    // Pre-wrap lines for terminal scrollback. Three paths:
+    // Prepare lines for terminal scrollback:
     //
+    // - Code lines are kept intact so terminal selection can copy the original
+    //   command while preserving actual source newlines.
     // - URL-only-ish lines are kept intact (no hard newlines inserted) so that
     //   terminal emulators can match them as clickable links. The
     //   terminal will character-wrap these lines at the viewport
@@ -267,6 +269,11 @@ pub(crate) fn wrap_history_hyperlink_lines(
     for line in lines {
         let line_wrapped = match wrap_policy {
             HistoryLineWrapPolicy::Terminal => vec![line.clone()],
+            HistoryLineWrapPolicy::PreWrap | HistoryLineWrapPolicy::PreWrapAtWidth(_)
+                if line.is_code_line() =>
+            {
+                vec![line.clone()]
+            }
             HistoryLineWrapPolicy::PreWrapAtWidth(max_width)
                 if usize::from(max_width) < wrap_width =>
             {
@@ -476,10 +483,15 @@ where
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::history_cell::AgentMarkdownCell;
+    use crate::history_cell::HistoryCell;
+    use crate::history_cell::HistoryRenderMode;
     use crate::markdown_render::render_markdown_text;
+    use crate::streaming::controller::StreamController;
     use crate::test_backend::VT100Backend;
     use ratatui::layout::Rect;
     use ratatui::style::Color;
+    use std::path::Path;
 
     #[test]
     fn native_history_respects_width_cap_on_a_wider_terminal() {
@@ -1370,6 +1382,65 @@ mod tests {
             continuation_row.starts_with("      "),
             "expected wrapped continuation row to keep the original prefix, rows: {rows:?}"
         );
+    }
+
+    #[test]
+    fn styled_code_blocks_preserve_logical_lines_for_terminal_copy() {
+        let width = 32u16;
+        let deltas = [
+            "Try this:\n\n```bash\n",
+            "uv run --project tools/remote --locked example-remote \\\n",
+            "  --share 'data=/media/data'\n",
+            "```\n",
+        ];
+        let cwd = Path::new("/");
+        let mode = HistoryRenderMode::Rich;
+        let mut stream = StreamController::new(Some(usize::from(width - 2)), cwd, mode);
+        let mut live = Vec::new();
+        for delta in deltas {
+            stream.push(delta);
+            if let (Some(cell), _) = stream.on_commit_tick_batch(usize::MAX) {
+                live.extend(cell.scrollback_lines(width, mode));
+            }
+        }
+        if let (Some(cell), _) = stream.finalize() {
+            live.extend(cell.scrollback_lines(width, mode));
+        }
+        let replay = AgentMarkdownCell::new(deltas.concat(), cwd).scrollback_lines(width, mode);
+        assert_code_block_wraps_for_terminal_copy(&live, width);
+        assert_code_block_wraps_for_terminal_copy(&replay, width);
+    }
+
+    fn assert_code_block_wraps_for_terminal_copy(lines: &[HyperlinkLine], width: u16) {
+        let height = 10u16;
+        let backend = VT100Backend::new(width, height);
+        let mut term = crate::custom_terminal::Terminal::with_options(backend).expect("terminal");
+        term.set_viewport_area(Rect::new(0, height - 1, width, 1));
+        insert_history_hyperlink_lines_with_mode_and_wrap_policy(
+            &mut term,
+            lines,
+            InsertHistoryMode::Standard,
+            HistoryLineWrapPolicy::PreWrap,
+            Size::new(width, height),
+        )
+        .expect("insert styled code block");
+
+        let screen = term.backend().vt100().screen();
+        let rows: Vec<String> = screen.rows(0, width).collect();
+        let start = rows
+            .iter()
+            .position(|row| row.contains("uv run"))
+            .expect("find command start");
+        assert!(
+            screen.row_wrapped(start.try_into().expect("row index")),
+            "command breaks must be soft wraps: {rows:?}"
+        );
+        assert!(!screen.row_wrapped((start + 1).try_into().expect("row index")));
+        assert_eq!(
+            format!("{}{}", rows[start], rows[start + 1].trim_end()).trim_start(),
+            "uv run --project tools/remote --locked example-remote \\"
+        );
+        assert_eq!(rows[start + 2].trim(), "--share 'data=/media/data'");
     }
 
     #[test]

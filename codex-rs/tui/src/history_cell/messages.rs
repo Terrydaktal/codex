@@ -545,6 +545,37 @@ impl AgentMessageCell {
             is_first_line,
         }
     }
+
+    fn render_lines(&self, width: u16, terminal_scrollback: bool) -> Vec<HyperlinkLine> {
+        let mut wrapped = Vec::new();
+        for (index, line) in self.lines.iter().enumerate() {
+            let initial_indent: Span<'static> = if index == 0 && self.is_first_line {
+                "• ".dim()
+            } else {
+                "  ".into()
+            };
+            // A wrap here would become a hard newline when the cell is printed to scrollback.
+            if terminal_scrollback && line.is_code_line() {
+                wrapped.extend(prefix_hyperlink_lines(
+                    vec![line.clone()],
+                    initial_indent,
+                    "  ".into(),
+                ));
+                continue;
+            }
+            let mut subsequent_indent = Line::from("  ");
+            subsequent_indent
+                .spans
+                .extend(crate::insert_history::leading_whitespace_prefix(&line.line).spans);
+            wrapped.extend(crate::terminal_hyperlinks::adaptive_wrap_hyperlink_lines(
+                std::slice::from_ref(line),
+                RtOptions::new(width as usize)
+                    .initial_indent(initial_indent.into())
+                    .subsequent_indent(subsequent_indent),
+            ));
+        }
+        wrapped
+    }
 }
 
 impl HistoryCell for AgentMessageCell {
@@ -553,25 +584,14 @@ impl HistoryCell for AgentMessageCell {
     }
 
     fn display_hyperlink_lines(&self, width: u16) -> Vec<HyperlinkLine> {
-        let mut wrapped = Vec::new();
-        for (index, line) in self.lines.iter().enumerate() {
-            let initial_indent = if index == 0 && self.is_first_line {
-                "• ".dim().into()
-            } else {
-                "  ".into()
-            };
-            let mut subsequent_indent = Line::from("  ");
-            subsequent_indent
-                .spans
-                .extend(crate::insert_history::leading_whitespace_prefix(&line.line).spans);
-            wrapped.extend(crate::terminal_hyperlinks::adaptive_wrap_hyperlink_lines(
-                std::slice::from_ref(line),
-                RtOptions::new(width as usize)
-                    .initial_indent(initial_indent)
-                    .subsequent_indent(subsequent_indent),
-            ));
+        self.render_lines(width, /*terminal_scrollback*/ false)
+    }
+
+    fn scrollback_lines(&self, width: u16, mode: HistoryRenderMode) -> Vec<HyperlinkLine> {
+        match mode {
+            HistoryRenderMode::Rich => self.render_lines(width, /*terminal_scrollback*/ true),
+            HistoryRenderMode::Raw => plain_hyperlink_lines(self.live_raw_lines()),
         }
-        wrapped
     }
 
     fn transcript_hyperlink_lines(&self, width: u16) -> Vec<HyperlinkLine> {

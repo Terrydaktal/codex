@@ -364,6 +364,13 @@ impl HyperlinkLine {
         line_width(&self.line)
     }
 
+    pub(crate) fn is_code_line(&self) -> bool {
+        self.source
+            .as_ref()
+            .and_then(|source| source.copy.as_deref())
+            .is_some_and(|copy| copy.code)
+    }
+
     /// The transcript expands tabs after wrapping. Keep their source columns until then.
     pub(crate) fn source_width(&self) -> usize {
         self.line.iter().map(source_span_width).sum()
