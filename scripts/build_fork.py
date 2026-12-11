@@ -57,7 +57,7 @@ def main() -> int:
     }
     environment.update(resolve_codex_v8_cargo_env(TARGET_SPECS[default_target()]))
     print(f"Building {stamp['build_version']}; metadata: {stamp_dir}", flush=True)
-    binaries = ["codex", "codex-code-mode-host"]
+    binaries = ["codex", "codex-code-mode-host", "codex-exec-server"]
     if sys.platform.startswith("linux"):
         binaries.append("bwrap")
     subprocess.run(

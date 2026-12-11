@@ -217,6 +217,7 @@ async fn exec_server_runs_ordinary_requests_serially_by_default() -> anyhow::Res
     };
     assert_eq!(id, queued_environment_info_id);
     let mut expected_environment_info = EnvironmentInfo::local();
+    expected_environment_info.executor_version = codex_build_info::VERSION.to_string();
     expected_environment_info.provider_id = initialization
         .environment_info
         .and_then(|info| info.provider_id);

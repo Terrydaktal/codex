@@ -39,6 +39,7 @@ async fn remote_environment_fetches_info_from_exec_server() -> anyhow::Result<()
 
     let remote_info = environment.info().await?;
     let mut local_info = Environment::default_for_tests().info().await?;
+    local_info.executor_version = codex_build_info::VERSION.to_string();
     // Only the remote executor advertises its optional build identity.
     local_info.provider_id = remote_info.provider_id.clone();
     assert_eq!(remote_info, local_info);

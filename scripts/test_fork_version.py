@@ -241,13 +241,15 @@ class ForkVersionTests(unittest.TestCase):
         cargo = cargo_dir / "cargo"
         cargo.write_text(
             f"#!{sys.executable}\n"
-            "import json, os\nfrom pathlib import Path\n"
+            "import json, os, sys\nfrom pathlib import Path\n"
             "stamp=json.loads(Path(os.environ['CODEX_BUILD_VERSION_FILE']).read_text())\n"
             "binary=Path(os.environ['CARGO_TARGET_DIR'])/'release/codex'\n"
             "binary.parent.mkdir(parents=True,exist_ok=True)\n"
             "binary.write_text('#!/bin/sh\\necho codex-cli '+stamp['build_version']+'\\n')\n"
             "binary.chmod(0o755)\n"
-            "for name in ('codex-code-mode-host', 'bwrap'):\n"
+            "for index, argument in enumerate(sys.argv):\n"
+            "    if argument != '--bin' or sys.argv[index+1] == 'codex': continue\n"
+            "    name=sys.argv[index+1]\n"
             "    helper=binary.with_name(name)\n"
             "    helper.write_text('#!/bin/sh\\nexit 0\\n')\n"
             "    helper.chmod(0o755)\n"
@@ -269,6 +271,10 @@ class ForkVersionTests(unittest.TestCase):
         original = published.read_bytes()
         self.assertEqual(
             published.with_name("codex-code-mode-host").read_text(),
+            "#!/bin/sh\nexit 0\n",
+        )
+        self.assertEqual(
+            published.with_name("codex-exec-server").read_text(),
             "#!/bin/sh\nexit 0\n",
         )
         self.assertEqual(

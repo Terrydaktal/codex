@@ -222,6 +222,15 @@ applied to their recorded model IDs. The exact-rate regressions live in
 `chatwidget/task_usage_tests.rs`; `scripts/test_bootstrap_model_rates.py` also
 exercises real reconciliation, response deduplication and account isolation.
 
+The GPT-6.2 Sol catalog declares `0.166.0` as its minimum client version.
+Native release publication must include `codex-exec-server` beside `codex`
+and `codex-code-mode-host`; the upstream 0.166 package includes that helper.
+The build-wrapper regression checks that all requested helpers are frozen in
+the published release and that a failed build cannot replace the working binary.
+Keep model discovery's numeric upstream version (`client_version_to_whole`),
+not the native fork's SemVer prerelease display suffix. The version boundary
+is recorded in `FORK-BASE`, `FORK-HISTORY.json` and this inventory's manifest.
+
 On the 0.166 port, `ThreadItem` wraps `ThreadItemPayload` plus timing metadata;
 match custom summary variants on the payload and preserve upstream timestamps.
 

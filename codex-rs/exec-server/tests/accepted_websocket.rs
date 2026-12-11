@@ -203,7 +203,14 @@ async fn accepted_websocket_interoperates_and_recovers_with_real_direct_executor
         .default_environment()
         .context("direct executor environment should be installed")?;
 
-    let expected_info = EnvironmentInfo::local();
+    let build = codex_build_info::BuildInfo::get();
+    let expected_info = EnvironmentInfo {
+        executor_version: build.version().to_string(),
+        provider_id: build
+            .target()
+            .and_then(|target| codex_build_info::build_id(build.build_commit(), target)),
+        ..EnvironmentInfo::local()
+    };
     assert_eq!(
         timeout(TEST_TIMEOUT, environment.force_info()).await??,
         expected_info

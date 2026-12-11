@@ -107,8 +107,9 @@ change `~/.local/bin` or restart Codex. An installed symlink can point to this
 stable runtime path so subsequent verified builds become the default automatically.
 The verified executable is frozen alongside its stamp before publication, so a
 later failed Cargo attempt cannot overwrite the executable used by the runtime link.
-The matching `codex-code-mode-host` is built and frozen beside it, preserving
-code-mode discovery when the main executable moves out of Cargo's output directory.
+The matching `codex-code-mode-host` and `codex-exec-server` are built and frozen
+beside it, preserving helper discovery when the main executable moves out of
+Cargo's output directory.
 Linux bundles also retain the native `bwrap` sandbox companion.
 V8 archives/bindings use the existing package builder's pinned, checksum-verified
 artifact resolver; paired `RUSTY_V8_*` overrides remain supported.

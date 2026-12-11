@@ -513,7 +513,10 @@ metrics_exporter = {{ otlp-http = {{ endpoint = "{collector_url}/v1/metrics", pr
     let codex_path_dir = package.path().join("codex-path");
     std::fs::create_dir(&codex_path_dir)?;
     let manifest = package.path().join("codex-package.json");
-    std::fs::write(&manifest, r#"{"version":"1.2.3-alpha.4"}"#)?;
+    std::fs::write(
+        &manifest,
+        serde_json::to_vec(&serde_json::json!({ "version": codex_build_info::VERSION }))?,
+    )?;
 
     let stderr_path = codex_home.path().join("executor-stderr.log");
     let stderr = std::fs::File::create(&stderr_path)?;
@@ -617,7 +620,7 @@ metrics_exporter = {{ otlp-http = {{ endpoint = "{collector_url}/v1/metrics", pr
         vec![codex_path_dir.canonicalize()?]
     );
     let expected_info = EnvironmentInfo {
-        executor_version: "1.2.3-alpha.4".to_string(),
+        executor_version: codex_build_info::VERSION.to_string(),
         cwd: Some(PathUri::from_host_native_path(
             codex_home.path().canonicalize()?,
         )?),
