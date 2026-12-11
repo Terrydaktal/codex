@@ -61,6 +61,13 @@ Helper lookup must return an executable path rather than the program from an
 can be `env` instead of the helper. Preserve the helper-launch regressions both
 with and without a target runner.
 
+Shell-snapshot replay must pass `--noprofile --norc -pc` to Bash: socket stdin can
+otherwise trigger `.bashrc` even for a noninteractive privileged shell. Preserve
+the native remote pipe/PTY retry, read-only replay and cache-count regressions.
+The constructor-based executor test server must initialize SIGPIPE handling as
+Rust's real main wrapper does. On Linux, denying the `/dev/fd` device alias is
+currently rejected by bubblewrap's mount setup, so that case verifies fail-closed
+rejection and executor survival; it is not a runnable descriptor-free sandbox.
 The root-metadata fixture runs as synthetic uid 0 in an outer namespace. Its
 inner policy must mirror the outer read-only `/usr` mount so trusted system
 bubblewrap remains discoverable; keep all denied-path assertions intact.

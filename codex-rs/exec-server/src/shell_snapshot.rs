@@ -280,7 +280,11 @@ impl ShellSnapshotCache {
         if purpose == CapturePurpose::Prewarm {
             return Ok(None);
         }
-        let Some((flag, script, env)) = prepared.shell_snapshot_replay_mut(&params.argv) else {
+        let Some((command, flag_index, env)) = prepared.shell_snapshot_replay_mut(&params.argv)
+        else {
+            return Ok(None);
+        };
+        let Some([flag, script]) = command[flag_index..].first_chunk_mut() else {
             return Ok(None);
         };
         let Ok(snapshot) = snapshot else {
@@ -393,6 +397,16 @@ impl ShellSnapshotCache {
                 "{startup}if ! {restore} >/dev/null; then printf 'failed to restore shell snapshot\\n' >&2; fi\n{script}"
             )
         };
+
+        if shell_type == ShellType::Bash {
+            // Noninteractive Bash can read .bashrc when stdin is a socket,
+            // including remote executor launches. Privileged mode alone does
+            // not disable that route; replay must not run startup files again.
+            command.splice(
+                flag_index..flag_index,
+                ["--noprofile".to_string(), "--norc".to_string()],
+            );
+        }
 
         telemetry.shell_snapshot_command(wait, availability, "used");
         Ok(reader)

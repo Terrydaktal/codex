@@ -137,14 +137,13 @@ impl WrappedSandboxCommand {
         Some(command)
     }
 
-    /// Borrow the matched shell's flag, script, and environment for snapshot replay.
+    /// Borrow replay arguments and environment along with the matched shell's flag index.
     pub fn shell_snapshot_replay_mut(
         &mut self,
         expected: &[String],
-    ) -> Option<(&mut String, &mut String, &mut HashMap<String, String>)> {
-        let index = self.shell_script_index(expected)?;
-        let [flag, script] = self.request.command[index - 1..].first_chunk_mut()?;
-        Some((flag, script, &mut self.request.env))
+    ) -> Option<(&mut Vec<String>, usize, &mut HashMap<String, String>)> {
+        let flag_index = self.shell_script_index(expected)?.checked_sub(1)?;
+        Some((&mut self.request.command, flag_index, &mut self.request.env))
     }
 
     /// Spawn the command in its prepared sandbox.

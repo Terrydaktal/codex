@@ -126,6 +126,16 @@
       ]
     },
     {
+      "id": "shell-snapshot-replay-skips-native-startup",
+      "owner": "codex-exec-server",
+      "contract": "Bash snapshot replay explicitly disables profile and rc startup, including the socket-stdin remote path. Cached replay must not recapture or rerun the profile, leak filtered exports, or write through a read-only sandbox.",
+      "tests": [
+        "shell_snapshot_v2_capture_failure_falls_back_and_retries",
+        "shell_snapshot_v2_filters_profile_exports_and_stays_in_memory",
+        "shell_snapshot_concurrent_replays_keep_independent_readers"
+      ]
+    },
+    {
       "id": "pending-enter-message-recall",
       "owner": "codex-tui/codex-app-server/codex-core",
       "contract": "Shift+Left keeps editing the local Tab queue and can also recall the newest pending Enter prompt. turn/recallInput atomically removes only the identified buffered input in the expected thread/turn; it never interrupts work or undoes committed history. Restore text/images only after server confirmation, preserve drafts and thread navigation, and leave uncertain/failed recalls recoverable.",

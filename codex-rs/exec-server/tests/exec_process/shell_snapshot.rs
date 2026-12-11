@@ -91,7 +91,8 @@ async fn shell_snapshot_preserves_successful_startup_output_and_services(
 #[test_case("bash", true, SnapshotSandbox::None; "bash_tty")]
 #[cfg_attr(target_os = "macos", test_case("zsh", false, SnapshotSandbox::None; "zsh"))]
 #[cfg_attr(target_os = "macos", test_case("zsh", true, SnapshotSandbox::None; "zsh_tty"))]
-#[test_case("bash", false, SnapshotSandbox::DenyFdPath; "blocked_descriptor_path")]
+#[cfg_attr(target_os = "linux", test_case("bash", false, SnapshotSandbox::DenyFdPath; "denied_device_alias_fails_closed"))]
+#[cfg_attr(target_os = "macos", test_case("bash", false, SnapshotSandbox::DenyFdPath; "blocked_descriptor_path"))]
 #[cfg_attr(target_os = "macos", test_case("zsh", false, SnapshotSandbox::DenyFdPath; "zsh_blocked_descriptor_path"))]
 #[cfg_attr(target_os = "macos", test_case("zsh", true, SnapshotSandbox::DenyFdPath; "zsh_blocked_descriptor_path_tty"))]
 #[test_case("bash", false, SnapshotSandbox::WorkspaceWrite; "bash_protected_transport")]
@@ -106,6 +107,10 @@ async fn shell_snapshot_concurrent_replays_keep_independent_readers(
     sandbox_mode: SnapshotSandbox,
 ) -> Result<()> {
     let deny_fd_path = sandbox_mode == SnapshotSandbox::DenyFdPath;
+    // Linux bubblewrap recreates /dev before mounting /proc. Masking its
+    // /dev/fd symlink is rejected, not a usable descriptor-free sandbox.
+    // Assert that refusal and executor survival instead of assuming launch.
+    let rejected_device_alias = cfg!(target_os = "linux") && deny_fd_path;
     let use_sandbox = sandbox_mode != SnapshotSandbox::None;
     if use_sandbox
         && let Some(warning) = codex_sandboxing::system_bwrap_warning(
@@ -244,6 +249,16 @@ async fn shell_snapshot_concurrent_replays_keep_independent_readers(
                     network_proxy: None,
                 })
                 .await?;
+            if rejected_device_alias {
+                let (output, errors, status, closed) =
+                    collect_process_output_from_events(started.process).await?;
+                assert_eq!((output, status, closed), (String::new(), Some(1), true));
+                assert!(
+                    errors.contains("bwrap:") && errors.contains("/dev/fd"),
+                    "{errors}"
+                );
+                return Ok::<_, anyhow::Error>(());
+            }
             started
                 .process
                 .write(format!("input-{index}\n").into_bytes())
@@ -266,6 +281,15 @@ async fn shell_snapshot_concurrent_replays_keep_independent_readers(
     });
     for result in futures::future::join_all(commands).await {
         result?;
+    }
+    if rejected_device_alias {
+        let server = context
+            ._server
+            .as_ref()
+            .context("remote sandbox executor")?;
+        let environment = Environment::create_for_tests(Some(server.websocket_url().to_string()))?;
+        environment.info().await?;
+        return Ok(());
     }
     assert_eq!(std::fs::read_to_string(home.path().join("captures"))?, "x");
     assert_eq!(std::fs::read_to_string(protected_file.path())?, "protected");
