@@ -826,17 +826,11 @@ impl App {
             return;
         }
 
-        if self.overlay.is_none() && self.chat_widget.no_modal_or_popup_active() {
-            if self
-                .chat_widget
-                .blocked_thread_command_center_key_pressed(key_event)
-            {
-                self.open_agents_overview(app_server);
-                return;
-            }
-            if self.chat_widget.is_read_only_view() {
-                return;
-            }
+        if self.overlay.is_none()
+            && self.chat_widget.no_modal_or_popup_active()
+            && self.chat_widget.is_read_only_view()
+        {
+            return;
         }
 
         if self.scrollback_cycle_pending()

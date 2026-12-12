@@ -492,7 +492,11 @@ async fn working_tip_stays_put_through_mouse_selection() -> Result<()> {
                 modifiers: KeyModifiers::NONE,
             }),
         )?;
-        assert_eq!(app.render_owned_transcript(&mut tui, size)?, tip_area);
+        let selection_area = app.render_owned_transcript(&mut tui, size)?;
+        // Active copy controls can add a footer row. The selected transcript
+        // line must still stay at the same screen position.
+        assert_eq!(selection_area.bottom(), tip_area.bottom());
+        assert!(selection_area.height.abs_diff(tip_area.height) <= 1);
         let screen = buffer_text(crate::custom_terminal::test_support::last_rendered_buffer(
             &tui.terminal,
         ));

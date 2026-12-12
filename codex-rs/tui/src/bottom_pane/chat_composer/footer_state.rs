@@ -28,7 +28,6 @@ use crossterm::event::KeyCode;
 use crossterm::event::KeyEvent;
 use ratatui::buffer::Buffer;
 use ratatui::layout::Rect;
-use ratatui::style::Styled;
 use ratatui::text::Line;
 use ratatui::text::Text;
 use ratatui::widgets::Paragraph;
@@ -40,7 +39,6 @@ use crate::bottom_pane::footer::GoalStatusIndicator;
 use crate::key_hint::KeyBinding;
 use crate::key_hint::KeyBindingListExt;
 use crate::key_hint::ShortcutHint;
-use crate::style::secondary_text_style;
 use std::time::Duration;
 
 /// Resolved rectangles shared by painting and cursor placement, without retained layout state.
@@ -113,9 +111,6 @@ impl super::ChatComposer {
             status_line_value: self.footer.status_line_value.clone(),
             status_line_enabled: self.footer.status_line_enabled,
             key_hints: FooterKeyHints {
-                agents: self
-                    .agents_navigation_available()
-                    .then_some(key_hint::plain(KeyCode::Left).into()),
                 toggle_shortcuts: self.footer.toggle_shortcuts_key,
                 shortcut_guide: self.footer.shortcut_guide_keys,
                 queue: self.footer.queue_key,
@@ -311,25 +306,35 @@ impl super::ChatComposer {
         }
     }
 
-    pub(super) fn footer_hint_height(&self, width: u16, options: ComposerRenderOptions<'_>) -> u16 {
+    /// Returns the hint height and whether a visible queue hint replaces the status row.
+    pub(super) fn footer_hint_rows(
+        &self,
+        width: u16,
+        options: ComposerRenderOptions<'_>,
+    ) -> (u16, bool) {
         if options.is_dialog_backdrop {
-            return 0;
+            return (0, false);
         }
-        // The inactive pane keeps its bottom hints row blank.
-        if options.unfocused || self.shortcuts_above_composer(options) {
-            return 1;
+        // The shortcut panel still needs a close hint while it is open.
+        if self.shortcuts_above_composer(options) {
+            return (1, false);
         }
         if let Some(hints) = self.passive_hints(options) {
-            return hints
-                .desired_rows(super::passive_hints::hint_area(Rect::new(0, 0, width, 1)).width);
+            let hint_width = super::passive_hints::hint_area(Rect::new(0, 0, width, 1)).width;
+            let (rows, queue_fits) = hints.measure(hint_width);
+            if queue_fits && self.footer.status_line_enabled && !options.unfocused {
+                return (1, true);
+            }
+            return (rows, false);
         }
-        options.footer.map_or_else(
+        let rows = options.footer.map_or_else(
             || {
                 self.custom_footer_height()
                     .unwrap_or_else(|| footer_height(&self.hint_footer_props(), width))
             },
             |footer| footer.text.height().try_into().unwrap_or(u16::MAX),
-        )
+        );
+        (rows, false)
     }
 
     pub(super) fn render_transcript_footer(
@@ -351,23 +356,6 @@ impl super::ChatComposer {
             && let Some(line) = text.lines.last_mut()
         {
             *line = flash.line.clone();
-        }
-        if !footer.is_interactive
-            && !self.footer.flash_visible()
-            && self.footer_mode() == FooterMode::ComposerEmpty
-            && !self.is_in_paste_burst()
-            && let Some(key) = self.footer.toggle_shortcuts_key
-            && let Some(line) = text.lines.last_mut()
-        {
-            let mut shortcuts = Line::default();
-            if line.width() > 0 {
-                shortcuts.push_span(" · ".set_style(secondary_text_style()));
-            }
-            shortcuts.extend(key.spans());
-            shortcuts.push_span(" shortcuts".set_style(secondary_text_style()));
-            if line.width() + shortcuts.width() <= usize::from(hint_area.width) {
-                line.extend(shortcuts.spans);
-            }
         }
         if self.footer.status_line_enabled
             && let Some(mode) = self.mode_indicator_line(/*show_cycle_hint*/ false)

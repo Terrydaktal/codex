@@ -7,7 +7,7 @@ initial:
                             ⠈     ⢀     ⠁                 ⠂
 ›⠁Ask Codex to do anything         ⠈      ⠁
        ⢀            ⠠     ⠄         ⠠          ⢀    ⠠     ⡀
-  ? for shortcuts                                            100% context left
+                                                             100% context left
 searching:
 
 › stored draft
@@ -17,14 +17,14 @@ after escape:
                                         ⠁               ⡀   ⠄           ⠄   ⠄
 › Ask Codex to do anything                                   ⠈
       ⠠                             ⠠        ⢀ ⢀     ⡀                         ⠄
-  ? for shortcuts                                            100% context left
+                                                             100% context left
 
 expires while open: true
 initial:
                             ⠈     ⢀     ⠁                 ⠂
 ›⠁Ask Codex to do anything         ⠈      ⠁
        ⢀            ⠠     ⠄         ⠠          ⢀    ⠠     ⡀
-  ? for shortcuts                                            100% context left
+                                                             100% context left
 searching:
 
 › stored draft
@@ -34,4 +34,4 @@ after escape:
 
 › Ask Codex to do anything
 
-  ? for shortcuts                                            100% context left
+                                                             100% context left

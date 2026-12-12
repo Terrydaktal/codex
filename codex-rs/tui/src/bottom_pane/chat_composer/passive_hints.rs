@@ -16,8 +16,7 @@ use ratatui::style::Styled;
 // Declaration order is the reading order within each side.
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 enum Kind {
-    Agents,
-    Shortcuts,
+    Queue,
     Action,
     Interrupt,
     Side,
@@ -40,16 +39,11 @@ impl Kind {
     }
 
     fn left(self) -> bool {
-        matches!(
-            self,
-            Agents | Shortcuts | Action | Interrupt | Side | SideNav
-        )
+        matches!(self, Queue | Action | Interrupt | Side | SideNav)
     }
 
     fn row(self, two_rows: bool) -> usize {
-        usize::from(
-            two_rows && !self.is_input_mode() && !matches!(self, Agents | Shortcuts | SideNav),
-        )
+        usize::from(two_rows && !self.is_input_mode() && self != SideNav)
     }
 }
 
@@ -104,18 +98,20 @@ impl Hints {
         }
     }
 
-    pub(super) fn desired_rows(&self, width: u16) -> u16 {
+    pub(super) fn measure(&self, width: u16) -> (u16, bool) {
         let width = usize::from(width);
         let mut compact = Row::default();
         let mut any_fits = false;
+        let mut queue_fits = false;
         for label in &self.labels {
             let Some(&(cells, _)) = label.forms.last() else {
                 continue;
             };
             any_fits |= cells <= width;
+            queue_fits |= label.kind == Queue && cells <= width;
             let group = if label.kind.is_input_mode() {
                 &mut compact.right
-            } else if matches!(label.kind, Action | Side) {
+            } else if matches!(label.kind, Queue | Action | Side) {
                 &mut compact.left
             } else {
                 continue;
@@ -125,7 +121,10 @@ impl Hints {
                 *group = next;
             }
         }
-        u16::from(any_fits) + u16::from(compact.width() > width)
+        (
+            u16::from(any_fits) + u16::from(compact.width() > width),
+            queue_fits,
+        )
     }
 
     fn placement(&self, two_rows: bool) -> [Row; 2] {
@@ -145,13 +144,12 @@ impl Hints {
     fn fit(&mut self, width: usize, two: bool) -> [Row; 2] {
         let mut p = self.placement(two);
         for (kind, form) in [
-            (Shortcuts, None),
             (Plan, Some(1)),
             (Warning, Some(1)),
             (Ide, Some(1)),
+            (Queue, Some(1)),
             (Action, Some(1)),
             (Warning, Some(2)),
-            (Agents, None),
         ] {
             if p[kind.row(two)].width() <= width {
                 continue;
@@ -181,8 +179,8 @@ impl Hints {
             }
         }
         for kind in [
-            Action, Side, Shell, Vim, Plan, Interrupt, Goal, Ide, Warning, Context, SideNav,
-            AgentName, Agents, Shortcuts,
+            Queue, Action, Side, Shell, Vim, Plan, Interrupt, Goal, Ide, Warning, Context, SideNav,
+            AgentName,
         ] {
             if !overflow[kind.row(two)] {
                 continue;
@@ -304,7 +302,7 @@ impl ChatComposer {
             && let Some(key) = self.footer.queue_key
         {
             hints.add(
-                Action,
+                Queue,
                 [
                     shortcut(key, " to queue message"),
                     shortcut(key, " to queue"),
@@ -336,15 +334,6 @@ impl ChatComposer {
         }
         if can_navigate && !self.is_in_paste_burst() {
             let empty = mode == FooterMode::ComposerEmpty;
-            if empty && self.agents_navigation_available() {
-                hints.add(
-                    Agents,
-                    [shortcut(
-                        key_hint::plain(KeyCode::Left).into(),
-                        " for agents",
-                    )],
-                );
-            }
             let escape = KeyEvent::from(KeyCode::Esc);
             if let Some(key) = options.stream_interrupt_key
                 && !(matches!(key, key_hint::ShortcutHint::Single(binding) if binding.parts().0 == KeyCode::Esc)
@@ -360,8 +349,6 @@ impl ChatComposer {
                     if empty { Action } else { Interrupt },
                     [shortcut(key, label)],
                 );
-            } else if empty && let Some(key) = self.footer.toggle_shortcuts_key {
-                hints.add(Shortcuts, [shortcut(key, " for shortcuts")]);
             }
         }
         let show_warning = self.show_warning_notice(options);

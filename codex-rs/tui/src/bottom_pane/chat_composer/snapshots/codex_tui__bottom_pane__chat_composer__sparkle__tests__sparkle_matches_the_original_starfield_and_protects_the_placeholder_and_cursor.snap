@@ -6,7 +6,7 @@ expression: "snapshots.join(\"\\n\\n\")"
                             ⠈     ⢀
 ›⠁Ask Codex to do anything         ⠈
        ⢀            ⠠     ⠄         ⠠
-  ? for shortcuts    100% context left
+                     100% context left
 first input:
 
 › x
@@ -17,7 +17,7 @@ first input:
                             ⠈     ⢀     ⠁                 ⠂
 ›⠁Ask Codex to do anything         ⠈      ⠁
        ⢀            ⠠     ⠄         ⠠          ⢀    ⠠     ⡀
-  ? for shortcuts                                            100% context left
+                                                             100% context left
 first input:
 
 › x

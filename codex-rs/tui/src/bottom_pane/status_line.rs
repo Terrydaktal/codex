@@ -2,24 +2,18 @@
 
 use crate::line_truncation::truncate_line_with_ellipsis;
 use crate::render::highlight::with_syntax_theme;
-use crate::render::line_utils::line_to_static;
 use crate::terminal_hyperlinks::HyperlinkLine;
-use crate::terminal_hyperlinks::project_hyperlink_columns;
 use crate::ui_tree::PreparedUiTree;
 use crate::ui_tree::UiTree;
-use crate::width::display_width;
-use crate::wrapping::adaptive_wrap_line_to_width;
 use ratatui::buffer::Buffer;
 use ratatui::layout::Rect;
 use ratatui::layout::Size;
 use ratatui::style::Style;
 use ratatui::text::Line;
-use ratatui::text::Span;
 use std::borrow::Cow;
 use std::cell::Ref;
 use std::cell::RefCell;
 use std::sync::Arc;
-use unicode_segmentation::UnicodeSegmentation;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(crate) enum StatusLineFocus {
@@ -33,7 +27,7 @@ pub(crate) struct StatusLine(StatusContent);
 
 #[derive(Clone, Debug, PartialEq)]
 enum StatusContent {
-    Native(CachedLayout<Box<HyperlinkLine>, Option<Vec<HyperlinkLine>>>),
+    Native(Box<HyperlinkLine>),
     Extension(CachedLayout<Arc<PreparedUiTree>, u16>),
 }
 
@@ -92,7 +86,7 @@ impl From<UiTree> for StatusLine {
 
 impl From<HyperlinkLine> for StatusLine {
     fn from(line: HyperlinkLine) -> Self {
-        Self(StatusContent::Native(CachedLayout::new(Box::new(line))))
+        Self(StatusContent::Native(Box::new(line)))
     }
 }
 
@@ -111,7 +105,7 @@ impl From<&'static str> for StatusLine {
 impl StatusLine {
     pub(crate) fn as_native(&self) -> Option<&HyperlinkLine> {
         match &self.0 {
-            StatusContent::Native(native) => Some(&native.content),
+            StatusContent::Native(native) => Some(native),
             StatusContent::Extension(_) => None,
         }
     }
@@ -122,10 +116,8 @@ impl StatusLine {
             return 0;
         }
         match &self.0 {
-            StatusContent::Native(native) => wrapped_rows(native, bounds).map_or_else(
-                || u16::from(native.content.width() > 0),
-                |rows| rows.len().max(1).min(usize::from(bounds.height)) as u16,
-            ),
+            // Built-in status is a single row regardless of the host's height budget.
+            StatusContent::Native(native) => u16::from(native.width() > 0),
             StatusContent::Extension(extension) => {
                 *extension.get(bounds, |tree| tree.measure(bounds).height)
             }
@@ -139,20 +131,7 @@ impl StatusLine {
         }
         match &self.0 {
             StatusContent::Native(native) => {
-                let wrapped = wrapped_rows(native, area.as_size());
-                let rows = wrapped
-                    .as_deref()
-                    .unwrap_or_else(|| std::slice::from_ref(native.content.as_ref()));
-                let more_rows = rows.len() > usize::from(area.height);
-                for (row, line) in area.rows().zip(rows) {
-                    render_status_row(
-                        line,
-                        row,
-                        buf,
-                        focus,
-                        more_rows && row.bottom() == area.bottom(),
-                    );
-                }
+                render_status_row(native, Rect { height: 1, ..area }, buf, focus);
             }
             StatusContent::Extension(extension) => {
                 let plain_style =
@@ -163,34 +142,10 @@ impl StatusLine {
     }
 }
 
-fn wrapped_rows(
-    native: &CachedLayout<Box<HyperlinkLine>, Option<Vec<HyperlinkLine>>>,
-    bounds: Size,
-) -> Option<Ref<'_, [HyperlinkLine]>> {
-    if bounds.height <= 1 {
-        return None;
-    }
-    // Reuse the same wrapped prefix across small height changes.
-    let bounds = Size {
-        height: bounds.height.max(4),
-        ..bounds
-    };
-    let cached = native.get(bounds, |line| {
-        (line.width() > usize::from(bounds.width)).then(|| wrap_rows(line, bounds))
-    });
-    Ref::filter_map(cached, Option::as_deref).ok()
-}
-
-fn render_status_row(
-    line: &HyperlinkLine,
-    area: Rect,
-    buf: &mut Buffer,
-    focus: StatusLineFocus,
-    more_rows: bool,
-) {
+fn render_status_row(line: &HyperlinkLine, area: Rect, buf: &mut Buffer, focus: StatusLineFocus) {
     let mut line = Cow::Borrowed(line);
     let width = usize::from(area.width);
-    if more_rows || line.width() > width {
+    if line.width() > width {
         let line = line.to_mut();
         line.line = truncate_line_with_ellipsis(std::mem::take(&mut line.line), width);
         line.clip_hyperlinks_to_width(line.width().saturating_sub(1));
@@ -204,63 +159,6 @@ fn render_status_row(
         }
     }
     line.render_fitted(area, buf);
-}
-
-fn wrap_rows(status: &HyperlinkLine, bounds: Size) -> Vec<HyperlinkLine> {
-    let line = &status.line;
-    let width = usize::from(bounds.width);
-    // One row of lookahead settles the last visible break. Whitespace discarded by
-    // wrapping cannot count toward that budget or it could hide a later word.
-    let limit = usize::from(bounds.height) + 1;
-    let mut remaining = width * limit;
-    let mut prefix = Line::default().style(line.style);
-    for span in &line.spans {
-        let mut end = 0;
-        for grapheme in span.content.graphemes(true) {
-            end += grapheme.len();
-            if !grapheme.chars().all(char::is_whitespace) {
-                remaining = remaining.saturating_sub(display_width(grapheme).min(width));
-                if remaining == 0 {
-                    break;
-                }
-            }
-        }
-        prefix.push_span(Span::styled(&span.content[..end], span.style));
-        if remaining == 0 {
-            break;
-        }
-    }
-    // Native link columns are counted per grapheme within each painted span.
-    let mut graphemes = prefix
-        .spans
-        .iter()
-        .flat_map(|span| span.content.graphemes(true));
-    let (mut byte, mut column) = (0, 0);
-    let mut column_at = |target| {
-        while byte < target
-            && let Some(grapheme) = graphemes.next()
-        {
-            byte += grapheme.len();
-            column += display_width(grapheme);
-        }
-        column
-    };
-    adaptive_wrap_line_to_width(&prefix, width.into())
-        .into_iter()
-        .take(limit)
-        .map(|row| {
-            let source = column_at(row.range.start)..column_at(row.range.end);
-            HyperlinkLine {
-                line: line_to_static(&row.line),
-                hyperlinks: project_hyperlink_columns(
-                    &status.hyperlinks,
-                    source,
-                    /*prefix*/ 0,
-                ),
-                source: None,
-            }
-        })
-        .collect()
 }
 
 #[cfg(test)]

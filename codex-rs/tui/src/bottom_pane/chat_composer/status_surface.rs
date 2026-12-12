@@ -114,7 +114,7 @@ impl ChatComposer {
         props.is_task_running = false;
         let next = passive_footer_status_line(&props);
         let mut labeled = self.footer.labeled_status_line.borrow_mut();
-        // Preserve wrapped rows while the effective line, including the label style, stays equal.
+        // Retain the effective status line while its content and label style are unchanged.
         if *labeled != next {
             *labeled = next;
         }

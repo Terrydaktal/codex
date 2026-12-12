@@ -141,9 +141,6 @@ impl ChatComposer {
             }
             return InputResult::None;
         }
-        if mode == RestrictedInputMode::UnavailableThread && self.handle_agents_navigation(key) {
-            return InputResult::None;
-        }
         self.cancel_history_search();
         self.attachments.clear_remote_image_selection();
         if !matches!(

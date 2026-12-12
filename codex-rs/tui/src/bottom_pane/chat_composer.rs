@@ -443,7 +443,6 @@ use codex_protocol::user_input::ByteRange;
 use codex_protocol::user_input::MAX_USER_INPUT_TEXT_CHARS;
 use codex_protocol::user_input::TextElement;
 
-mod agents_navigation;
 mod attachment_state;
 mod completion_target;
 pub(super) mod composer_layout;
@@ -688,7 +687,6 @@ pub(crate) struct ChatComposer {
     pub(super) picker_usage: PickerUsage,
     app_event_tx: AppEventSender,
     history: ChatComposerHistory,
-    pub(super) command_center_enabled: bool,
     pub(super) dots_enabled: bool,
     pub(super) dot_images: bool,
     // Keep the footer payload out of the composer's stack frame during session navigation.
@@ -821,7 +819,6 @@ impl ChatComposer {
             picker_usage: PickerUsage::default(),
             app_event_tx,
             history: ChatComposerHistory::new(),
-            command_center_enabled: false,
             dots_enabled: false,
             dot_images: false,
             footer: Box::new(FooterState {
@@ -4081,10 +4078,6 @@ impl ChatComposer {
             return false;
         }
 
-        if self.handle_agents_navigation(*key_event) {
-            return true;
-        }
-
         let Some(next) = self.empty_prompt_shortcut_toggle(key_event) else {
             return false;
         };
@@ -4877,8 +4870,6 @@ impl ChatComposer {
                         && self.draft.input_enabled
                         && !footer_props.is_task_running
                         && self.footer.collaboration_mode_indicator.is_some();
-                    let show_shortcuts_hint =
-                        footer_props.mode == FooterMode::ComposerEmpty && !self.is_in_paste_burst();
                     let show_queue_hint = footer_props.mode == FooterMode::ComposerHasDraft
                         && footer_props.is_task_running;
                     let status_line_active = self.footer.status_line_enabled;
@@ -4901,7 +4892,6 @@ impl ChatComposer {
                             &footer_props,
                             left_mode_indicator,
                             show_cycle_hint,
-                            show_shortcuts_hint,
                             show_queue_hint,
                         )
                     };
@@ -4950,7 +4940,6 @@ impl ChatComposer {
                             &footer_props,
                             left_mode_indicator,
                             show_cycle_hint,
-                            show_shortcuts_hint,
                             show_queue_hint,
                         );
                     }
@@ -5266,10 +5255,10 @@ mod tests {
     }
 
     #[test]
-    fn footer_hint_row_is_separated_from_composer() {
+    fn idle_composer_keeps_the_status_line_without_a_shortcut_row() {
         let (tx, _rx) = unbounded_channel::<AppEvent>();
         let sender = AppEventSender::new(tx);
-        let composer = ChatComposer::new(
+        let mut composer = ChatComposer::new(
             /*has_input_focus*/ true,
             sender,
             /*enhanced_keys_supported*/ false,
@@ -5277,46 +5266,32 @@ mod tests {
             /*disable_paste_burst*/ false,
         );
 
-        let area = Rect::new(0, 0, 40, 6);
-        let mut buf = Buffer::empty(area);
-        composer.render(area, &mut buf);
-
-        let row_to_string = |y: u16| {
-            let mut row = String::new();
-            for x in 0..area.width {
-                row.push(buf[(x, y)].symbol().chars().next().unwrap_or(' '));
-            }
-            row
-        };
-
-        let mut hint_row: Option<(u16, String)> = None;
-        for y in 0..area.height {
-            let row = row_to_string(y);
-            if row.contains("? for shortcuts") {
-                hint_row = Some((y, row));
-                break;
-            }
+        composer.set_status_line_enabled(/*enabled*/ true);
+        composer.set_status_line(Some(Line::from("model · project").into()));
+        for separate_status_line in [false, true] {
+            let options = ComposerRenderOptions {
+                separate_status_line,
+                warning_count: 2,
+                ..Default::default()
+            };
+            let area = Rect::new(
+                /*x*/ 0, /*y*/ 0, /*width*/ 75, /*height*/ 6,
+            );
+            let mut buf = Buffer::empty(area);
+            composer.render_with_options(area, &mut buf, /*mask_char*/ None, options);
+            let text = buf
+                .content
+                .iter()
+                .map(|cell| cell.symbol())
+                .collect::<String>();
+            assert!(text.contains("model · project"), "{text}");
+            assert_eq!(composer.footer_hint_rows(area.width, options), (0, false));
+            assert_eq!(composer.layout_with_options(area, options).footer.height, 0);
+            assert_eq!(composer.layout_with_options(area, options).status.height, 1);
+            assert!(!text.contains("for shortcuts"), "{text}");
+            assert!(!text.contains("for agents"), "{text}");
+            assert!(!text.contains("⚠"), "{text}");
         }
-
-        let (hint_row_idx, hint_row_contents) =
-            hint_row.expect("expected footer hint row to be rendered");
-        assert_eq!(
-            hint_row_idx,
-            area.height - 1,
-            "hint row should occupy the bottom line: {hint_row_contents:?}",
-        );
-
-        assert!(
-            hint_row_idx > 0,
-            "expected a spacing row above the footer hints",
-        );
-
-        let spacing_row = row_to_string(hint_row_idx - 1);
-        assert_eq!(
-            spacing_row.trim(),
-            "",
-            "expected blank spacing row above hints but saw: {spacing_row:?}",
-        );
     }
 
     #[test]

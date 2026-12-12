@@ -1,5 +1,6 @@
 use super::view_routing_tests::live_app;
 use super::*;
+use crate::slash_command::SlashCommand;
 use pretty_assertions::assert_eq;
 
 pub(super) async fn start_agent_thread_pair(
@@ -234,7 +235,7 @@ async fn clearing_focus_keeps_unread_events_on_the_original_thread() -> Result<(
 }
 
 #[tokio::test]
-async fn agents_navigation_opens_the_command_center_on_every_target() -> Result<()> {
+async fn agents_command_opens_the_command_center_but_left_does_not() -> Result<()> {
     let endpoint = crate::RemoteAppServerEndpoint::UnixSocket {
         socket_path: AbsolutePathBuf::relative_to_current_dir("codex.sock")?,
     };
@@ -260,17 +261,23 @@ async fn agents_navigation_opens_the_command_center_on_every_target() -> Result<
         app.replace_chat_widget(ChatWidget::new_with_app_event(init));
         while events.try_recv().is_ok() {}
         let composer = render_bottom_popup(&app.chat_widget, /*width*/ 96);
-        let footer = composer.lines().last().expect("composer footer").trim();
-        insta::allow_duplicates! {
-            insta::assert_snapshot!(normalize_snapshot_paths(footer), @"← for agents · ? for shortcuts");
-        }
+        assert!(!composer.contains("for agents"), "{composer}");
+        assert!(!composer.contains("for shortcuts"), "{composer}");
         app.handle_tui_event(
             &mut tui,
             &mut app_server,
             TuiEvent::Key(KeyCode::Left.into()),
         )
         .await?;
-        let event = events.try_recv()?;
+        assert!(!app.agents_overview_has_focus());
+        assert!(
+            !std::iter::from_fn(|| events.try_recv().ok())
+                .any(|event| matches!(event, AppEvent::OpenAgentsOverview))
+        );
+        app.chat_widget.dispatch_command(SlashCommand::Agents);
+        let event = std::iter::from_fn(|| events.try_recv().ok())
+            .find(|event| matches!(event, AppEvent::OpenAgentsOverview))
+            .expect("/agents opens the command center");
         assert_matches!(event, AppEvent::OpenAgentsOverview);
         app.handle_event(&mut tui, &mut app_server, event).await?;
         assert!(app.agents_overview_has_focus());
@@ -280,7 +287,7 @@ async fn agents_navigation_opens_the_command_center_on_every_target() -> Result<
 }
 
 #[tokio::test]
-async fn externally_archived_thread_keeps_advertised_agents_navigation() -> Result<()> {
+async fn externally_archived_thread_uses_escape_instead_of_left_to_open_agents() -> Result<()> {
     let (mut app, mut events, _ops) = make_test_app_with_channels().await;
     crate::app::test_support::use_modal_agents_overview(&mut app);
     let mut tui = crate::tui::test_support::make_test_tui()?;
@@ -355,6 +362,13 @@ async fn externally_archived_thread_keeps_advertised_agents_navigation() -> Resu
         TuiEvent::Key(KeyCode::Left.into()),
     )
     .await?;
+    assert!(app.chat_widget.no_modal_or_popup_active());
+    app.handle_tui_event(
+        &mut tui,
+        &mut app_server,
+        TuiEvent::Key(KeyCode::Esc.into()),
+    )
+    .await?;
     assert!(!app.chat_widget.no_modal_or_popup_active());
     assert_eq!(app.chat_widget.composer_text_with_pending(), "ab");
     insta::assert_snapshot!(
@@ -366,7 +380,7 @@ async fn externally_archived_thread_keeps_advertised_agents_navigation() -> Resu
 }
 
 #[tokio::test]
-async fn provider_error_opens_command_center_with_left() -> Result<()> {
+async fn provider_error_does_not_open_command_center_with_left() -> Result<()> {
     for offline in [false, true] {
         let (mut app, _, _) = make_test_app_with_channels().await;
         app.chat_widget.insert_str("Retained draft");
@@ -380,7 +394,7 @@ async fn provider_error_opens_command_center_with_left() -> Result<()> {
         let mut app_server = start_config_write_test_app_server(&app).await?;
         let mut tui = crate::tui::test_support::make_test_tui()?;
         tui.set_owned_screen(/*owned*/ true)?;
-        assert!(render_bottom_popup(&app.chat_widget, /*width*/ 96).contains("← command center"));
+        assert!(!render_bottom_popup(&app.chat_widget, /*width*/ 96).contains("← command center"));
 
         app.handle_tui_event(
             &mut tui,
@@ -399,7 +413,7 @@ async fn provider_error_opens_command_center_with_left() -> Result<()> {
             TuiEvent::Key(KeyCode::Left.into()),
         )
         .await?;
-        assert!(app.agents_overview_has_focus());
+        assert!(!app.agents_overview_has_focus());
         assert_eq!(
             app.chat_widget.composer_text_with_pending(),
             "Retained draft"
@@ -748,7 +762,7 @@ fn thread_links_navigate_and_missing_threads_preserve_the_draft() -> Result<()> 
                   This thread was archived                                                          u to unarchive
                   Press U to unarchive this thread and continue here.
 
-                   u unarchive   ←/esc command center   ⌃c/q exit   ⌃t transcript
+                   u unarchive   esc command center   ⌃c/q exit   ⌃t transcript
                 ");
             }
             // Opening a link must not restore the conversation.

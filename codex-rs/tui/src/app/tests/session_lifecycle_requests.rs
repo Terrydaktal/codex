@@ -5220,8 +5220,6 @@ async fn read_only_history_hides_the_statusline_until_interactive_resume() -> Re
     let footer = render_bottom_popup(&app.chat_widget, /*width*/ 100);
     insta::assert_snapshot!(footer, @r"
     › Ask Codex to do anything
-
-      ? for shortcuts
     ");
 
     for window in [Some(100_000), None] {

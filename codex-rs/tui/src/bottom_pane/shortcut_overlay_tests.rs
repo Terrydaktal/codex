@@ -29,7 +29,6 @@ fn props() -> FooterProps {
         status_line_value: None,
         status_line_enabled: false,
         key_hints: FooterKeyHints {
-            agents: Some(key_hint::plain(KeyCode::Left).into()),
             ..FooterKeyHints::default_bindings()
         },
         active_agent_label: None,
@@ -56,7 +55,6 @@ fn snapshot(name: &str, width: u16, height: Option<u16>, props: &FooterProps) {
                 props,
                 /*collaboration_mode_indicator*/ None,
                 /*show_cycle_hint*/ false,
-                /*show_shortcuts_hint*/ false,
                 /*show_queue_hint*/ false,
             );
         })
@@ -73,13 +71,13 @@ fn snapshot(name: &str, width: u16, height: Option<u16>, props: &FooterProps) {
 }
 
 #[test]
-fn shortcut_overlay_keeps_agents_menu_without_agent_cycling() {
+fn shortcut_overlay_does_not_advertise_implicit_agent_navigation() {
     let text = lines(&props(), 180)
         .into_iter()
         .map(|line| line.to_string())
         .collect::<Vec<_>>()
         .join("\n");
-    assert!(text.contains("Agents (empty prompt)"));
+    assert!(!text.contains("Agents (empty prompt)"));
     assert!(!text.contains("Subagents (empty prompt)"));
 }
 
@@ -231,14 +229,11 @@ fn shortcut_overlay_keyboard_follows_selected_layer() {
         let text = ratatui::text::Text::from(rendered.clone()).to_string();
         assert!(rendered.len() <= 18);
         assert!(text.contains("Esc") && text.contains("F1: Change"));
+        assert!(!text.contains("Agents (empty prompt)"));
     }
-    assert_eq!(
-        super::guide_lines(&props, /*width*/ 92, /*height*/ 18),
-        super::guide_lines(&props, /*width*/ 91, /*height*/ 18),
-    );
-    assert_ne!(
-        super::guide_lines(&props, /*width*/ 92, /*height*/ usize::MAX),
-        super::guide_lines(&props, /*width*/ 92, /*height*/ 18),
+    assert!(
+        super::guide_lines(&props, /*width*/ 92, /*height*/ usize::MAX).len()
+            >= super::guide_lines(&props, /*width*/ 92, /*height*/ 18).len()
     );
     for (width, height) in [(68, usize::MAX), (80, 12)] {
         let fallback =
@@ -318,7 +313,6 @@ fn shortcut_keyboard_adapts_to_probed_and_unknown_terminal_colors() {
 #[test]
 fn shortcut_keyboard_keeps_diagram_for_keys_outside_us_layout() {
     let mut props = props();
-    props.key_hints.agents = Some(key_hint::plain(KeyCode::F(13)).into());
     props.key_hints.show_transcript = Some(key_hint::plain(KeyCode::Char('é')).into());
     let mut view = ShortcutView::List;
     assert!(view.handle_key(KeyCode::Tab.into(), &props));

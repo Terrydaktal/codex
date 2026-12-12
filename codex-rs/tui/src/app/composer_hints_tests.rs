@@ -17,7 +17,7 @@ fn quota(used_percent: i32) -> RateLimitSnapshot {
 }
 
 #[tokio::test]
-async fn usage_notice_preserves_composer_geometry_on_recovery() -> Result<()> {
+async fn usage_notice_only_adds_a_row_when_needed() -> Result<()> {
     let mut snapshots = Vec::new();
     for (width, height, running, queued, used_percent) in [
         (80, 10, false, false, 92),
@@ -94,7 +94,10 @@ async fn usage_notice_preserves_composer_geometry_on_recovery() -> Result<()> {
             }
         }
         app.render_owned_transcript(&mut tui, size)?;
-        assert_eq!(tui.terminal.last_known_cursor_pos, cursor);
+        let notice_cursor = tui.terminal.last_known_cursor_pos;
+        assert_eq!(notice_cursor.x, cursor.x);
+        // A visible warning may use a row that no longer sits empty in the idle footer.
+        assert!(notice_cursor.y <= cursor.y && cursor.y - notice_cursor.y <= 1);
         let buffer = crate::custom_terminal::test_support::last_rendered_buffer(&tui.terminal);
         let screen = buffer
             .content()
@@ -114,8 +117,14 @@ async fn usage_notice_preserves_composer_geometry_on_recovery() -> Result<()> {
         app.chat_widget
             .on_rate_limit_snapshot(Some(quota(/*used_percent*/ 10)));
         assert_eq!(app.composer_hint(width), hint);
-        assert_eq!(app.render_owned_transcript(&mut tui, size)?, before);
-        assert_eq!(tui.terminal.last_known_cursor_pos, cursor);
+        // The live quota notice is gone, but the recorded warning can still show
+        // its own hint in the composer.
+        let recovered = app.render_owned_transcript(&mut tui, size)?;
+        assert_eq!(recovered.bottom(), before.bottom());
+        assert!(recovered.height.abs_diff(before.height) <= 1);
+        let recovered_cursor = tui.terminal.last_known_cursor_pos;
+        assert_eq!(recovered_cursor.x, cursor.x);
+        assert!(recovered_cursor.y.abs_diff(cursor.y) <= 1);
         tui.set_owned_screen(/*owned*/ false)?;
     }
     insta::assert_snapshot!(

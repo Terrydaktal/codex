@@ -1,6 +1,5 @@
 ---
 source: tui/src/startup_draft_tests.rs
-assertion_line: 144
 expression: "snapshots.join(\"\\n---\\n\")"
 ---
 empty (48 columns):
@@ -11,7 +10,6 @@ empty (48 columns):
 
 › Ask Codex to do anything
 
-  ? for shortcuts
 ---
 configured (48 columns):
 
@@ -21,7 +19,6 @@ configured (48 columns):
 
 › Ask Codex to do anything
 
-  ? for shortcuts
 ---
 resuming (48 columns):
 
@@ -31,7 +28,6 @@ resuming (48 columns):
 
 › Ask Codex to do anything
 
-  ? for shortcuts
 ---
 forking (48 columns):
 

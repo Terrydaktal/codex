@@ -285,7 +285,7 @@ async fn unarchived_child_writer_conflict_preserves_retry_notice_and_draft() -> 
       🔒   This conversation is open in another app                                          r to retry
           Close it there and press R to continue here.
 
-       r retry   f fork   ←/esc command center   ⌃c/q exit   ⌃t transcript
+       r retry   f fork   esc command center   ⌃c/q exit   ⌃t transcript
     ");
     app_server.shutdown().await?;
     Ok(())

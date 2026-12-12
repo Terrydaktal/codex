@@ -2,7 +2,6 @@ use super::tests::new_test_composer;
 use super::tests::snapshot_composer_state_with_width;
 use super::tests::type_chars_humanlike;
 use super::*;
-use assert_matches::assert_matches;
 use pretty_assertions::assert_eq;
 
 #[test]
@@ -59,9 +58,8 @@ fn parent_owned_thread_allows_safe_command_selected_from_prefix() {
 }
 
 #[test]
-fn left_navigates_only_from_an_empty_prompt() {
+fn left_moves_the_cursor_without_opening_agents() {
     let (mut composer, mut events) = new_test_composer();
-    composer.command_center_enabled = true;
     composer.insert_str("ab");
     composer.handle_key_event(KeyCode::Left.into());
     composer.insert_str("!");
@@ -78,7 +76,7 @@ fn left_navigates_only_from_an_empty_prompt() {
     }
     assert!(events.try_recv().is_err());
     composer.handle_key_event(KeyCode::Left.into());
-    assert_matches!(events.try_recv(), Ok(AppEvent::OpenAgentsOverview));
+    assert!(events.try_recv().is_err());
 }
 
 #[test]
@@ -95,7 +93,6 @@ fn left_respects_attachments_pastes_and_other_input_surfaces() {
     ];
     for setup in setups {
         let (mut composer, mut events) = new_test_composer();
-        composer.command_center_enabled = true;
         setup(&mut composer);
         composer.handle_key_event(KeyCode::Left.into());
         assert!(
@@ -118,7 +115,6 @@ fn agents_navigation_hint_snapshots() {
             /*width*/ 80,
             /*enhanced_keys_supported*/ false,
             |composer| {
-                composer.command_center_enabled = name != "per_window_default_status";
                 match name {
                     "agents_navigation_help" => {
                         composer.handle_key_event(KeyCode::Char('?').into());
@@ -142,7 +138,6 @@ fn left_respects_editor_and_edit_history_remaps() {
 
     for vim in [false, true] {
         let (mut composer, mut events) = new_test_composer();
-        composer.command_center_enabled = true;
         composer.insert_str("previous");
         composer.handle_key_event(KeyCode::Enter.into());
         let mut config = TuiKeymap::default();
@@ -155,7 +150,6 @@ fn left_respects_editor_and_edit_history_remaps() {
         }
         composer.set_keymap_bindings(&RuntimeKeymap::from_config(&config).unwrap());
         composer.set_vim_enabled(vim);
-        assert!(composer.footer_props().key_hints.agents.is_none());
         composer.handle_key_event(KeyCode::Left.into());
         assert_eq!(composer.current_text(), "previous");
         assert!(events.try_recv().is_err());

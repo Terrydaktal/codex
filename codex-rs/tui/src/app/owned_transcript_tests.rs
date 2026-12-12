@@ -2655,6 +2655,10 @@ async fn clickable_transcript_foreground_follows_mouse_motion() -> Result<()> {
 async fn footer_selection_defers_warning_clicks_and_preserves_the_draft() -> Result<()> {
     let mut app = crate::app::test_support::make_test_app().await;
     app.local_settings.tui.copy_on_select = CopyOnSelect::Never;
+    // The warning badge is available only in the fallback footer.
+    app.local_settings.tui.status_line = Some(Vec::new());
+    app.chat_widget.local_settings = app.local_settings.clone();
+    app.refresh_status_line();
     let mut tui = crate::tui::test_support::make_test_tui()?;
     tui.set_owned_screen(/*owned*/ true)?;
     let size = tui.terminal.size()?;

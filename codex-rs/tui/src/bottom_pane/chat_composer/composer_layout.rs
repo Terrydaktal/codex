@@ -312,13 +312,17 @@ impl ChatComposer {
         let find_active = options
             .footer
             .is_some_and(|footer| footer.cursor_column.is_some());
-        let mut footer = FooterLayout::new(
+        let (hint_rows, queue_replaces_status) = self.footer_hint_rows(width, options);
+        let footer = FooterLayout::new(
             workspace_height,
-            self.footer_hint_height(width, options),
+            hint_rows,
             /*priority_hint_rows*/ if find_active { 2 } else { 1 },
         );
-        let wanted_status =
-            self.status_surface_height(footer.status_bounds(width, available), options);
+        let wanted_status = if queue_replaces_status {
+            0
+        } else {
+            self.status_surface_height(footer.status_bounds(width, available), options)
+        };
         let basic = (footer.reserved_hints + wanted_status.min(1)).min(2);
         let above_input = above_input.min(available.saturating_sub(basic));
         available -= above_input;
@@ -329,16 +333,6 @@ impl ChatComposer {
             available -= thumbnails;
         } else {
             thumbnails = 0;
-        }
-        if self.footer.status_line_enabled
-            && footer.wanted_hints == 0
-            && wanted_status > 0
-            && wanted_status < footer.cap.min(available)
-            && self.attachments.is_empty()
-            && !options.is_dialog_backdrop
-            && self.passive_hints(options).is_some()
-        {
-            footer.wanted_hints = 1;
         }
         ComposerRows {
             input: input_height,

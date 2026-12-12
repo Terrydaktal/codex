@@ -16,9 +16,9 @@ terminal_app_over_ssh=false, owned=true
 
 
 
+
 › Ask Codex to do anything
 
-  ? for shortcuts
 ---
 terminal_app_over_ssh=true, owned=false
 
@@ -27,5 +27,3 @@ terminal_app_over_ssh=true, owned=false
 
 
 › Ask Codex to do anything
-
-  ? for shortcuts

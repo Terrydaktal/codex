@@ -91,7 +91,6 @@ const FOOTER_CONTEXT_GAP_COLS: u16 = 1;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) struct FooterKeyHints {
-    pub(crate) agents: Option<ShortcutHint>,
     pub(crate) toggle_shortcuts: Option<ShortcutHint>,
     pub(crate) shortcut_guide: shortcut_overlay::ShortcutGuideKeys,
     pub(crate) queue: Option<ShortcutHint>,
@@ -111,7 +110,6 @@ impl FooterKeyHints {
     #[cfg(test)]
     pub(crate) fn default_bindings() -> Self {
         Self {
-            agents: None,
             toggle_shortcuts: Some(key_hint::plain(KeyCode::Char('?')).into()),
             shortcut_guide: shortcut_overlay::ShortcutGuideKeys::from_keymap(
                 &crate::keymap::RuntimeKeymap::defaults(),
@@ -258,7 +256,6 @@ pub(crate) fn render_footer_from_props(
     props: &FooterProps,
     collaboration_mode_indicator: Option<CollaborationModeIndicator>,
     show_cycle_hint: bool,
-    show_shortcuts_hint: bool,
     show_queue_hint: bool,
 ) {
     if matches!(props.mode, FooterMode::ShortcutOverlay(_)) {
@@ -270,7 +267,6 @@ pub(crate) fn render_footer_from_props(
             props,
             collaboration_mode_indicator,
             show_cycle_hint,
-            show_shortcuts_hint,
             show_queue_hint,
         ),
         " ".repeat(FOOTER_INDENT_COLS).into(),
@@ -288,7 +284,6 @@ pub(crate) fn left_fits(area: Rect, left_width: u16) -> bool {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum SummaryHintKind {
     None,
-    Shortcuts,
     QueueMessage,
     #[cfg(test)]
     QueueShort,
@@ -308,19 +303,6 @@ fn left_side_line(
     let mut line = Line::from("");
     match state.hint {
         SummaryHintKind::None => {}
-        SummaryHintKind::Shortcuts => {
-            if let Some(key) = key_hints.agents {
-                line.extend(key.spans());
-                line.push_span(" for agents".set_style(secondary_text_style()));
-                if key_hints.toggle_shortcuts.is_some() {
-                    line.push_span(" · ".set_style(secondary_text_style()));
-                }
-            }
-            if let Some(key) = key_hints.toggle_shortcuts {
-                line.extend(key.spans());
-                line.push_span(" for shortcuts".set_style(secondary_text_style()));
-            }
-        }
         SummaryHintKind::QueueMessage => {
             if let Some(key) = key_hints.queue {
                 line.extend(key.spans());
@@ -365,14 +347,11 @@ pub(crate) fn single_line_footer_layout(
     context_width: u16,
     collaboration_mode_indicator: Option<CollaborationModeIndicator>,
     show_cycle_hint: bool,
-    show_shortcuts_hint: bool,
     show_queue_hint: bool,
     key_hints: FooterKeyHints,
 ) -> (SummaryLeft, bool) {
     let hint_kind = if show_queue_hint {
         SummaryHintKind::QueueMessage
-    } else if show_shortcuts_hint {
-        SummaryHintKind::Shortcuts
     } else {
         SummaryHintKind::None
     };
@@ -394,19 +373,6 @@ pub(crate) fn single_line_footer_layout(
         }
     };
     let state_width = |state: LeftSideState| -> u16 { state_line(state).width() as u16 };
-    if show_shortcuts_hint && key_hints.agents.is_some() {
-        let compact_line = left_side_line(
-            collaboration_mode_indicator,
-            default_state,
-            FooterKeyHints {
-                toggle_shortcuts: None,
-                ..key_hints
-            },
-        );
-        if can_show_left_with_context(area, compact_line.width() as u16, context_width) {
-            return (SummaryLeft::Custom(compact_line), true);
-        }
-    }
     // When the mode cycle hint is applicable (idle, non-queue mode), only show
     // the right-side context indicator if the "(shift+tab to cycle)" variant
     // can also fit.
@@ -747,14 +713,13 @@ fn footer_from_props_lines(
     props: &FooterProps,
     collaboration_mode_indicator: Option<CollaborationModeIndicator>,
     show_cycle_hint: bool,
-    show_shortcuts_hint: bool,
     show_queue_hint: bool,
 ) -> Vec<Line<'static>> {
     let key_hints = props.key_hints;
     // The configurable status line has its own layout. An agent label by itself still belongs
     // to the ordinary footer flow.
     if props.mode.shows_passive_line(props.is_task_running) && props.active_agent_label.is_some() {
-        return vec![passive_footer_suffix(props, /*has_status*/ false)];
+        return vec![passive_footer_suffix(props)];
     }
     match props.mode {
         FooterMode::QuitShortcutReminder => {
@@ -765,11 +730,7 @@ fn footer_from_props_lines(
         }
         FooterMode::ComposerEmpty => {
             let state = LeftSideState {
-                hint: if show_shortcuts_hint {
-                    SummaryHintKind::Shortcuts
-                } else {
-                    SummaryHintKind::None
-                },
+                hint: SummaryHintKind::None,
                 show_cycle_hint,
             };
             vec![left_side_line(
@@ -784,8 +745,6 @@ fn footer_from_props_lines(
             let state = LeftSideState {
                 hint: if show_queue_hint {
                     SummaryHintKind::QueueMessage
-                } else if show_shortcuts_hint {
-                    SummaryHintKind::Shortcuts
                 } else {
                     SummaryHintKind::None
                 },
@@ -822,7 +781,7 @@ pub(crate) fn passive_footer_status_line(props: &FooterProps) -> Option<StatusLi
     } else {
         HyperlinkLine::default()
     };
-    let suffix = passive_footer_suffix(props, status.is_some());
+    let suffix = passive_footer_suffix(props);
     if status.is_none() && suffix.spans.is_empty() {
         return None;
     }
@@ -834,22 +793,13 @@ pub(crate) fn passive_footer_status_line(props: &FooterProps) -> Option<StatusLi
     Some(line.into())
 }
 
-fn passive_footer_suffix(props: &FooterProps, has_status: bool) -> Line<'static> {
-    let mut line = Line::default();
-    if let Some(active_agent_label) = &props.active_agent_label {
-        line.push_span(active_agent_label.clone().set_style(secondary_text_style()));
-    }
-    if props.mode == FooterMode::ComposerEmpty
-        && let Some(key) = props.key_hints.agents
-        && (has_status || !line.spans.is_empty())
-    {
-        if !line.spans.is_empty() {
-            line.push_span(" · ".set_style(secondary_text_style()));
-        }
-        line.extend(key.spans());
-        line.push_span(" for agents".set_style(secondary_text_style()));
-    }
-    line
+fn passive_footer_suffix(props: &FooterProps) -> Line<'static> {
+    props
+        .active_agent_label
+        .as_ref()
+        .map_or_else(Line::default, |label| {
+            Line::from(label.clone().set_style(secondary_text_style()))
+        })
 }
 
 impl FooterMode {
@@ -870,14 +820,12 @@ pub(crate) fn footer_line_width(
     props: &FooterProps,
     collaboration_mode_indicator: Option<CollaborationModeIndicator>,
     show_cycle_hint: bool,
-    show_shortcuts_hint: bool,
     show_queue_hint: bool,
 ) -> u16 {
     footer_from_props_lines(
         props,
         collaboration_mode_indicator,
         show_cycle_hint,
-        show_shortcuts_hint,
         show_queue_hint,
     )
     .last()
@@ -1034,14 +982,6 @@ mod tests {
             .draw(|f| {
                 let area = Rect::new(0, 0, f.area().width, height);
                 let show_cycle_hint = !props.is_task_running;
-                let show_shortcuts_hint = match props.mode {
-                    FooterMode::ComposerEmpty => true,
-                    FooterMode::ComposerHasDraft => false,
-                    FooterMode::HistorySearch
-                    | FooterMode::QuitShortcutReminder
-                    | FooterMode::ShortcutOverlay(_)
-                    | FooterMode::EscHint => false,
-                };
                 let show_queue_hint = match props.mode {
                     FooterMode::ComposerHasDraft => props.is_task_running,
                     FooterMode::HistorySearch
@@ -1086,13 +1026,7 @@ mod tests {
                         .map(|line| line.width() as u16)
                         .unwrap_or(0)
                 } else {
-                    footer_line_width(
-                        props,
-                        left_mode_indicator,
-                        show_cycle_hint,
-                        show_shortcuts_hint,
-                        show_queue_hint,
-                    )
+                    footer_line_width(props, left_mode_indicator, show_cycle_hint, show_queue_hint)
                 };
                 let right_line = if status_line_active {
                     let full = status_line_right_indicator_line(
@@ -1135,7 +1069,8 @@ mod tests {
                 if matches!(
                     props.mode,
                     FooterMode::ComposerEmpty | FooterMode::ComposerHasDraft
-                ) {
+                ) && (status_line_active || props.active_agent_label.is_none())
+                {
                     if status_line_active {
                         if let Some(line) = truncated_status_line.clone() {
                             render_footer_line(area, f.buffer_mut(), line);
@@ -1149,7 +1084,6 @@ mod tests {
                             right_width,
                             left_mode_indicator,
                             show_cycle_hint,
-                            show_shortcuts_hint,
                             show_queue_hint,
                             props.key_hints,
                         );
@@ -1161,7 +1095,6 @@ mod tests {
                                     props,
                                     left_mode_indicator,
                                     show_cycle_hint,
-                                    show_shortcuts_hint,
                                     show_queue_hint,
                                 );
                             }
@@ -1181,7 +1114,6 @@ mod tests {
                         props,
                         left_mode_indicator,
                         show_cycle_hint,
-                        show_shortcuts_hint,
                         show_queue_hint,
                     );
                     let show_context = can_show_left_and_context

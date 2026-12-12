@@ -174,22 +174,10 @@ impl BlockedThreadNotice<'_> {
             }
         }
         let escape = crate::key_hint::plain(KeyCode::Esc).display_label();
-        let left = self
-            .widget
-            .blocked_thread_command_center_key()
-            .map(|key| key.display_label());
-        let command_center_key = match self.view {
-            BlockedThreadView::ReadOnly(_) => {
-                Some(left.map_or_else(|| escape.clone(), |left| format!("{left}/{escape}")))
-            }
-            BlockedThreadView::ProviderError(_) => left,
-        };
-        if let Some(key) = command_center_key {
-            items.push((key, "command center".to_string()));
-        }
         match self.view {
             BlockedThreadView::ProviderError(_) => items.push((escape, "other chats".to_string())),
             BlockedThreadView::ReadOnly(_) => {
+                items.push((escape, "command center".to_string()));
                 let quit_keys = [
                     crate::key_hint::ctrl(KeyCode::Char('c')).display_label(),
                     crate::key_hint::plain(KeyCode::Char('q')).display_label(),

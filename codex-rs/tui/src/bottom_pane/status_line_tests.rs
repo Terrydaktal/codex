@@ -107,6 +107,24 @@ fn render(status: &StatusLine, bounds: Size) -> Buffer {
 }
 
 #[test]
+fn built_in_status_never_paints_a_continuation_row() {
+    let status = StatusLine::from("Astra · ~/project · A long conversation title");
+    for (width, expected) in [
+        (1, "…"),
+        (25, "Astra · ~/project · A lo…"),
+        (50, "Astra · ~/project · A long conversation title"),
+    ] {
+        let bounds = Size::new(width, /*height*/ 4);
+        assert_eq!(status.height(bounds), 1);
+        let buffer = render(&status, bounds);
+        let (first, rest) = buffer.content.split_at(usize::from(width));
+        let text = first.iter().map(Cell::symbol).collect::<String>();
+        assert_eq!(text.trim_end(), expected);
+        assert!(rest.iter().all(|cell| cell.symbol() == " "));
+    }
+}
+
+#[test]
 fn bundled_provider_fields_reflow_on_resize() {
     // Match the row shape emitted by the create-statusline starter.
     let tree: UiTree = serde_json::json!({

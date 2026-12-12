@@ -80,10 +80,6 @@ impl ChatWidget {
         self.bottom_pane.prepare_composer_mouse(event)
     }
 
-    pub(crate) fn agents_navigation_key_available(&self) -> bool {
-        self.bottom_pane.agents_navigation_key_available()
-    }
-
     pub(crate) fn cancel_vim_count(&mut self) {
         self.bottom_pane.cancel_vim_count();
     }

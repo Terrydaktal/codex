@@ -18,6 +18,5 @@ expression: terminal.backend()
 "  │  Shift   Z   X   C   V   B   N   M   ,   .   /   Shift                       ↑           │  "
 "  │                                              └── Commands                                │  "
 "  │  Ctrl   Super   Alt     Space     Alt   Super   Menu   Ctrl            ←     ↓     →     │  "
-"  │                                                Agents (empty prompt) ──┘                 │  "
 "  └──────────────────────────────────────────────────────────────────────────────────────────┘  "
 "  /keymap customize                                                                             "

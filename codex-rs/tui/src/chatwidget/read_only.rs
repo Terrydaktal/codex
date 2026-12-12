@@ -42,19 +42,6 @@ impl ChatWidget {
             .or_else(|| self.read_only_thread.map(BlockedThreadView::ReadOnly))
     }
 
-    pub(super) fn blocked_thread_command_center_key(&self) -> Option<crate::key_hint::KeyBinding> {
-        self.blocked_thread_view()?;
-        self.agents_navigation_key_available()
-            .then(|| crate::key_hint::plain(KeyCode::Left))
-    }
-
-    pub(crate) fn blocked_thread_command_center_key_pressed(&self, key: KeyEvent) -> bool {
-        key.kind == KeyEventKind::Press
-            && self
-                .blocked_thread_command_center_key()
-                .is_some_and(|binding| binding.is_press(key))
-    }
-
     #[cfg(test)]
     pub(crate) fn show_external_writer_thread(&mut self) {
         self.show_read_only_thread(ReadOnlyThread::ExternalWriter);

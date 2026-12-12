@@ -135,6 +135,21 @@ Preserve the new/resume/fork policy tests in `daemon_startup_tests.rs`, the real
 PTY/socket checks in `tests/suite/daemon_compatibility.rs`, and the explicit
 remote reconnect test in `tests/suite/reconnect.rs` when porting this patch.
 
+## Composer footer and Left key
+
+Do not advertise idle Agents or shortcut-help hints in the composer or reserve
+an empty row for them. Keep the configured status line and task-specific
+feedback. Plain Left should remain an editing key, never an implicit shortcut
+into the command center, including in blocked and read-only views. Preserve
+`/agents`, explicitly configured shortcuts, and the shortcut help panel.
+Do not show the warning-count badge beneath an enabled status line. Retain
+warnings in history and the F2/`/warnings` view.
+The built-in status line uses at most one row: truncate overflow with an
+ellipsis while preserving the styling and hyperlinks of visible text. Keep
+extension-provided status layout unchanged.
+When a follow-up draft can be queued during a running turn, the queue hint
+replaces the status line instead of adding a row below it, as on 0.166.
+
 ## Restarting Codex in the same terminal
 
 After installing a new binary, use `/restart` in an idle local Codex window.

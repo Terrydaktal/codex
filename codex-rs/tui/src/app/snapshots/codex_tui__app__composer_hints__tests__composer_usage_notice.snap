@@ -7,14 +7,15 @@ Conversation
 
 ⚠ Heads up, you have less than 10% of your 5h limit left. Run /status for a
   breakdown.
+
                                                   ⚠ 5h limit: 8% left · /status
 
 › Ask Codex to do anything
 
   GPT-5.6-Sol default · /tmp/project
-  ? for shortcuts                                      ⚠ 1 warning · f2 to view
 
 80 columns, 12 rows, running=true, queued=false
+Conversation row 19
 
 ⚠ Heads up, you have less than 5% of your 5h limit left. Run /status for a
   breakdown.
@@ -25,10 +26,10 @@ Conversation
 
 › draft stays
 
-  GPT-5.6-Sol default · /tmp/project
   tab to queue message
 
 32 columns, 10 rows, running=true, queued=false
+  5% of your 5h limit left.
   Run /status for a breakdown.
 
 • Working (0s • esc to interrup…
@@ -37,10 +38,10 @@ Conversation
 
 › draft stays
 
-  GPT-5.6-Sol default · /tmp/pr…
   tab to queue message
 
 18 columns, 10 rows, running=true, queued=false
+  Run /status for
   a breakdown.
 
 • Working (0s • e…
@@ -49,10 +50,10 @@ Conversation
 
 › draft stays
 
-  GPT-5.6-Sol def…
   tab to queue
 
 80 columns, 18 rows, running=true, queued=true
+Conversation row 17
 Conversation row 18
 Conversation row 19
 
@@ -69,7 +70,6 @@ Conversation row 19
 › draft stays
   second line
 
-  GPT-5.6-Sol default · /tmp/project
   tab to queue message
 
 80 columns, 11 rows, running=true, queued=true
@@ -78,17 +78,17 @@ Conversation row 19
 • Queued follow-up inputs
   ↳ queued follow-up
     ⇧← edit last queued message
+                                             ⚠ 5h limit: only 2% left · /status
 
 › draft stays
   second line
 
-  GPT-5.6-Sol default · /tmp/project
   tab to queue message
 
 80 columns, 6 rows, running=true, queued=false
 • Working (0s • esc to interrupt)
+                                             ⚠ 5h limit: only 2% left · /status
 
 › draft stays
 
-  GPT-5.6-Sol default · /tmp/project
   tab to queue message

@@ -144,7 +144,7 @@ fn status_line_keeps_the_caret_anchored_while_typing() {
         let area = Rect::new(0, 5 - height, 48, height);
         rows.push(composer.cursor_pos_with_options(area, options).unwrap().1);
     }
-    assert_eq!(rows, [1, 1, 1]);
+    assert_eq!(rows, [2, 2, 2]);
 }
 
 #[test]
@@ -164,32 +164,35 @@ fn extension_uses_the_full_width_after_resize() {
         .map(|digit| osc8_hyperlink("https://example.com/pr/12345", &digit.to_string()))
         .collect();
     for fullscreen in [false, true] {
-        for (width, mode, expected_rows) in [
-            (16, None, 1),
-            (15, None, if fullscreen { 3 } else { 1 }),
-            (16, None, 1),
-            (27, Some(CollaborationModeIndicator::Plan), 1),
-            (19, Some(CollaborationModeIndicator::Plan), 1),
+        for (width, mode) in [
+            (16, None),
+            (15, None),
+            (16, None),
+            (27, Some(CollaborationModeIndicator::Plan)),
+            (19, Some(CollaborationModeIndicator::Plan)),
         ] {
             composer.set_collaboration_mode_indicator(mode);
-            let options = ComposerRenderOptions {
+            let baseline = ComposerRenderOptions {
                 separate_status_line: fullscreen,
-                warning_count: 1,
                 ..Default::default()
             };
+            let options = ComposerRenderOptions {
+                warning_count: 1,
+                ..baseline
+            };
             let height = composer.desired_height_with_options(width, options);
-            let (buffer, rows) = render_status(&composer, Rect::new(0, 0, width, height), options);
-            assert_eq!(rows.len(), expected_rows);
-            if expected_rows == 3 {
-                assert_eq!(rows[1], "");
-                assert!(rows[2].contains(&linked_number));
-            }
+            assert_eq!(
+                height,
+                composer.desired_height_with_options(width, baseline)
+            );
+            let area = Rect::new(0, 0, width, height);
+            let (buffer, rows) = render_status(&composer, area, options);
+            assert_eq!(composer.warning_notice_area(), None);
+            assert_eq!(rows, render_status(&composer, area, baseline).1);
             for row in &rows {
                 assert_eq!(*row, strip_osc8(row).replace("12345", &linked_number));
             }
-            let warning = composer.footer.warning_notice_area.get().unwrap();
-            assert_eq!(buffer[(warning.x, warning.y)].symbol(), "⚠");
-            assert_eq!((warning.right(), warning.y), (width - 1, height - 1));
+            assert!(!buffer.content.iter().any(|cell| cell.symbol() == "⚠"));
         }
     }
 }
@@ -218,8 +221,7 @@ fn provider_status_and_hints_use_separate_rows() {
     let frames = [22, 4].map(|height| {
         let area = Rect::new(0, 0, 84, height);
         let (buffer, _) = render_status(&composer, area, options);
-        let rect = composer.footer.warning_notice_area.get().unwrap();
-        assert_eq!(buffer[(rect.x, rect.y)].symbol(), "⚠");
+        assert_eq!(composer.warning_notice_area(), None);
         let layout = composer.layout_with_options(area, options);
         (layout.status.y..layout.footer.bottom())
             .map(|y| {
@@ -300,13 +302,13 @@ fn status_rows_respect_host_budget_and_yield_to_the_draft() {
     composer.set_status_line(Some(StatusLine::from(tree)));
     assert_eq!(render_status(&composer, area, options).1, ["x", "y"]);
     assert_eq!(
-        composer.footer_hint_height(/*width*/ 7, ComposerRenderOptions::default()),
-        0
+        composer.footer_hint_rows(/*width*/ 7, ComposerRenderOptions::default()),
+        (0, false)
     );
     composer.show_footer_flash("Copied".into(), Duration::from_secs(/*secs*/ 3));
     assert_eq!(
-        composer.footer_hint_height(/*width*/ 7, ComposerRenderOptions::default()),
-        1
+        composer.footer_hint_rows(/*width*/ 7, ComposerRenderOptions::default()),
+        (1, false)
     );
 }
 
@@ -347,7 +349,8 @@ fn sidebar_focus_keeps_dim_extension_status_rows() {
     ---
     one
     two
-    three…
+    three
+    four
     ---
     one
     two
@@ -532,7 +535,7 @@ fn extension_status_keeps_its_rows_when_effort_changes() {
 }
 
 #[test]
-fn native_status_wraps_links_within_the_host_budget() {
+fn native_status_truncates_links_on_one_row_in_both_layouts() {
     let mut composer = composer();
     composer.set_collaboration_modes_enabled(/*enabled*/ true);
     let url = "https://example.com/pr/42";
@@ -542,13 +545,11 @@ fn native_status_wraps_links_within_the_host_budget() {
         Some(url),
     );
     composer.set_status_line(Some(status.into()));
-    let mut frames = Vec::new();
-    composer.footer.toggle_shortcuts_key = None;
-    for (fullscreen, mode, status_height) in [
-        (true, None, 4),
-        (true, Some(CollaborationModeIndicator::Plan), 3),
-        (false, None, 2),
-        (false, Some(CollaborationModeIndicator::Plan), 1),
+    for (fullscreen, mode) in [
+        (true, None),
+        (true, Some(CollaborationModeIndicator::Plan)),
+        (false, None),
+        (false, Some(CollaborationModeIndicator::Plan)),
     ] {
         composer.set_collaboration_mode_indicator(mode);
         let (_, rows) = render_status(
@@ -559,48 +560,33 @@ fn native_status_wraps_links_within_the_host_budget() {
                 ..Default::default()
             },
         );
-        assert_eq!(rows.len(), status_height);
-        for row in &rows {
-            let text = strip_osc8(row);
-            let (prefix, rest) = text
-                .strip_prefix("لا ")
-                .map_or(("", text.as_str()), |rest| ("لا ", rest));
-            let (link, end) = rest
-                .strip_suffix('…')
-                .map_or((rest, ""), |link| (link, "…"));
-            let visible_link: String = link
-                .chars()
-                .map(|ch| osc8_hyperlink(url, &ch.to_string()))
-                .collect();
-            assert_eq!(*row, format!("{prefix}{visible_link}{end}"));
-        }
-        frames.push(
-            rows.iter()
-                .map(|row| strip_osc8(row))
-                .collect::<Vec<_>>()
-                .join("\n"),
-        );
+        let visible_link: String = "PR #42 build"
+            .chars()
+            .map(|ch| osc8_hyperlink(url, &ch.to_string()))
+            .collect();
+        assert_eq!(rows, [format!("لا {visible_link}…")]);
     }
-    insta::assert_snapshot!(frames.join("\n---\n"));
 }
 
 #[test]
-fn native_wrap_tracks_agent_label_and_content_changes_at_the_same_width() {
+fn native_truncation_tracks_agent_label_content_and_resize() {
     let mut composer = composer();
     composer.set_status_line(Some(Line::from("build ready").into()));
-    let area = Rect::new(0, 0, 16, 14);
-    composer.footer.toggle_shortcuts_key = None;
-    for agent in ["frontend", "backend"] {
+    let area = Rect::new(0, 0, 19, 14);
+    for (agent, expected) in [
+        ("frontend", "build ready · fr…"),
+        ("backend", "build ready · ba…"),
+    ] {
         composer.set_active_agent_label(Some(agent.into()));
         assert_eq!(
             render_status(&composer, area, Default::default()).1,
-            ["build ready ·", agent]
+            [expected]
         );
     }
     composer.set_status_line(Some(Line::from("tests green").into()));
     assert_eq!(
         render_status(&composer, area, Default::default()).1,
-        ["tests green ·", "backend"]
+        ["tests green · ba…"]
     );
     let wide = Rect { width: 36, ..area };
     assert_eq!(
@@ -609,12 +595,12 @@ fn native_wrap_tracks_agent_label_and_content_changes_at_the_same_width() {
     );
     assert_eq!(
         render_status(&composer, area, Default::default()).1,
-        ["tests green ·", "backend"]
+        ["tests green · ba…"]
     );
 }
 
 #[tokio::test(start_paused = true)]
-async fn native_effort_transition_restores_wrapping_after_its_final_frame() {
+async fn native_status_stays_on_one_row_after_effort_animation() {
     let mut composer = composer();
     composer.set_status_line(Some(
         Line::from("build ready tests passed deploy queued").into(),
@@ -646,11 +632,7 @@ async fn native_effort_transition_restores_wrapping_after_its_final_frame() {
     tokio::time::advance(Duration::from_secs(/*secs*/ 10)).await;
     composer.render_status_surface(status, &mut Buffer::empty(area), options);
     frames.try_recv().expect("final paint requests a redraw");
-    let wrapped = composer.layout_with_options(area, options).status;
-    let mut buf = Buffer::empty(area);
-    composer.render_status_surface(wrapped, &mut buf, options);
-    assert!(wrapped.height > 1);
-    assert!(frame(&buf).contains("tests"));
+    assert_eq!(render_status(&composer, area, options).1, ["build ready…"]);
     assert!(frames.try_recv().is_err());
 }
 
@@ -694,8 +676,8 @@ fn render_with_height(
 }
 
 #[test]
-fn passive_activity_keeps_shortcuts_only_when_the_complete_hint_fits() {
-    let mut composer = composer();
+fn activity_footer_does_not_add_a_passive_shortcut_hint() {
+    let composer = composer();
     let mut line = Line::from(key_hint::key_label_spans("ctrl+o t/f4"));
     line.push_span(" inspect activity".dim());
     let mut footer = TranscriptFooter {
@@ -704,20 +686,13 @@ fn passive_activity_keeps_shortcuts_only_when_the_complete_hint_fits() {
         is_interactive: false,
     };
     for (width, expected) in [
-        (80, "ctrl+o t/f4 inspect activity · ? shortcuts"),
+        (80, "ctrl+o t/f4 inspect activity"),
         (40, "ctrl+o t/f4 inspect activity"),
     ] {
         let (text, _) = render(&composer, width, Some(&footer));
         assert_eq!(text.lines().last().map(str::trim), Some(expected));
     }
     footer.is_interactive = true;
-    let (text, _) = render(&composer, /*width*/ 80, Some(&footer));
-    assert_eq!(
-        text.lines().last().map(str::trim),
-        Some("ctrl+o t/f4 inspect activity")
-    );
-    footer.is_interactive = false;
-    composer.footer.toggle_shortcuts_key = None;
     let (text, _) = render(&composer, /*width*/ 80, Some(&footer));
     assert_eq!(
         text.lines().last().map(str::trim),
@@ -816,7 +791,6 @@ fn fullscreen_plan_indicator_keeps_the_cycle_hint_when_it_fits() {
 #[test]
 fn footer_layout_in_fullscreen_and_scrollback() {
     let mut composer = composer();
-    composer.command_center_enabled = true;
     composer.set_vim_enabled(/*enabled*/ true);
     composer.set_collaboration_modes_enabled(/*enabled*/ true);
     composer.set_collaboration_mode_indicator(Some(CollaborationModeIndicator::Plan));
@@ -854,10 +828,7 @@ fn footer_layout_in_fullscreen_and_scrollback() {
                     .to_owned()
             })
             .collect::<Vec<_>>();
-        if let Some(hit) = composer.footer.warning_notice_area.get() {
-            assert_eq!(buf[(hit.x, hit.y)].symbol(), "⚠");
-            assert_eq!(hit.y, layout.footer.bottom() - 1);
-        }
+        assert_eq!(composer.warning_notice_area(), None);
         frames.push(format!(
             "{} {width}×{rows} {}\n{}",
             if fullscreen {
@@ -895,12 +866,12 @@ fn active_side_action_keeps_plan_expanded_on_the_other_row() {
 }
 
 #[test]
-fn oversized_goal_yields_to_an_eligible_whole_hint_with_status_disabled() {
+fn oversized_goal_does_not_fall_back_to_an_idle_shortcut_hint() {
     let mut composer = composer();
     composer.set_status_line_enabled(/*enabled*/ false);
     composer.set_context_window(Some(100), /*used_tokens*/ None);
     let (text, _) = render(&composer, /*width*/ 18, /*footer*/ None);
-    assert_eq!(text.lines().last().map(str::trim), Some("? for shortcuts"));
+    assert!(!text.contains("for shortcuts"), "{text}");
     let (text, _) = render(&composer, /*width*/ 20, /*footer*/ None);
     assert_eq!(
         text.lines().last().map(str::trim),
@@ -910,14 +881,14 @@ fn oversized_goal_yields_to_an_eligible_whole_hint_with_status_disabled() {
     composer.set_context_window_hidden(/*hidden*/ true);
     composer.set_goal_status_indicator(Some(GoalStatusIndicator::Paused));
     let (text, _) = render(&composer, /*width*/ 18, /*footer*/ None);
-    assert_eq!(text.lines().last().map(str::trim), Some("? for shortcuts"));
+    assert!(!text.contains("for shortcuts"), "{text}");
     let options = ComposerRenderOptions {
         separate_status_line: true,
         ..Default::default()
     };
-    assert_eq!(composer.footer_hint_height(/*width*/ 18, options), 1);
+    assert_eq!(composer.footer_hint_rows(/*width*/ 18, options), (0, false));
     composer.set_input_enabled(/*enabled*/ false, /*placeholder*/ None);
-    assert_eq!(composer.footer_hint_height(/*width*/ 18, options), 0);
+    assert_eq!(composer.footer_hint_rows(/*width*/ 18, options), (0, false));
     let (text, _) = render(&composer, /*width*/ 80, /*footer*/ None);
     assert_eq!(
         text.lines().last().map(str::trim),
@@ -975,7 +946,7 @@ fn shortcut_help_stays_above_the_prompt_and_bottom_status() {
 }
 
 #[test]
-fn shortcut_help_keeps_bottom_anchored_composer_status_and_cursor_stable() {
+fn shortcut_help_restores_composer_geometry_when_closed() {
     let (width, available_height) = (40, 12);
     let mut composer = composer();
     let mut geometry = Vec::new();
@@ -1008,7 +979,11 @@ fn shortcut_help_keeps_bottom_anchored_composer_status_and_cursor_stable() {
             composer.cursor_pos_with_options(area, options),
         ));
     }
-    assert_eq!(geometry, vec![geometry[0]; 3]);
+    assert_eq!(geometry[0], geometry[2]);
+    // Help can temporarily show its close hint; there is no idle row reserved for it.
+    assert_eq!(geometry[0].2.height, 0);
+    assert_eq!(geometry[1].2.height, 1);
+    assert_eq!(geometry[1].3.unwrap().1 + 1, geometry[0].3.unwrap().1);
 }
 
 #[test]
@@ -1077,7 +1052,7 @@ fn shortcut_help_close_row_uses_runtime_binding_and_narrow_fallback() {
 }
 
 #[test]
-fn status_survives_hints_feedback_and_queue() {
+fn status_survives_other_hints_but_yields_to_queue() {
     let mut composer = composer();
     composer.set_collaboration_mode_indicator(Some(CollaborationModeIndicator::Plan));
     let mut states = Vec::new();
@@ -1102,11 +1077,72 @@ fn status_survives_hints_feedback_and_queue() {
         assert!(text.contains("MODEL · ~/project · Context 20% used"));
         assert_eq!(text.matches("Plan mode").count(), 1);
     }
-    for state in &states {
+    for state in &states[..3] {
         assert_eq!(state.matches("Plan mode").count(), 1);
         assert!(state.contains("MODEL · ~/project · Context 20% used"));
     }
+    assert!(states[3].contains("tab to queue message"));
+    assert_eq!(states[3].matches("Plan mode").count(), 1);
+    assert!(!states[3].contains("MODEL"));
     insta::assert_snapshot!("persistent_status_and_messages", states.join("\n---\n"));
+}
+
+#[test]
+fn queue_hint_replaces_and_restores_status_without_moving_the_prompt() {
+    for separate_status_line in [false, true] {
+        for (width, hint) in [(80, "tab to queue message"), (15, "tab to queue")] {
+            let mut composer = composer();
+            composer.set_task_running(/*running*/ true);
+            let options = ComposerRenderOptions {
+                separate_status_line,
+                ..Default::default()
+            };
+            let area = Rect::new(0, 0, width, 12);
+            let idle = composer.layout_with_options(area, options);
+            assert_eq!(idle.status.height, 1);
+            assert_eq!(idle.footer.height, 0);
+            let height = composer.desired_height_with_options(width, options);
+            let cursor = composer.cursor_pos_with_options(area, options).unwrap();
+
+            composer.insert_str("x");
+            let draft = composer.layout_with_options(area, options);
+            assert_eq!(draft.status.height, 0);
+            assert_eq!(draft.footer.y, idle.status.y);
+            assert_eq!(draft.footer.height, 1);
+            assert_eq!(composer.desired_height_with_options(width, options), height);
+            assert_eq!(
+                composer.cursor_pos_with_options(area, options).unwrap().1,
+                cursor.1
+            );
+            let (buffer, _) = render_status(&composer, area, options);
+            assert!(frame(&buffer).contains(hint));
+            assert!(!frame(&buffer).contains("MODEL"));
+
+            let result = composer.handle_key_event(KeyCode::Tab.into()).0;
+            assert!(matches!(result, InputResult::Queued { text, .. } if text == "x"));
+            assert_eq!(
+                composer.layout_with_options(area, options).status,
+                idle.status
+            );
+            assert_eq!(composer.layout_with_options(area, options).footer.height, 0);
+        }
+    }
+}
+
+#[test]
+fn status_stays_visible_when_the_queue_hint_cannot_be_shown() {
+    let mut composer = composer();
+    composer.set_task_running(/*running*/ true);
+    composer.insert_str("x");
+    for (width, unfocused) in [(10, false), (80, true)] {
+        let area = Rect::new(0, 0, width, 12);
+        let options = ComposerRenderOptions {
+            unfocused,
+            ..Default::default()
+        };
+        assert_eq!(composer.layout_with_options(area, options).status.height, 1);
+        assert!(!frame(&render_status(&composer, area, options).0).contains("to queue"));
+    }
 }
 
 #[test]
