@@ -2145,7 +2145,9 @@ See the Codex keymap documentation for supported actions and examples."
         };
         if matches!(
             exit_reason_result,
-            Ok(ExitReason::UserRequested | ExitReason::TurnInterrupted)
+            Ok(ExitReason::UserRequested
+                | ExitReason::TurnInterrupted
+                | ExitReason::Restart { .. })
         ) && let Some(reporter) = &mut tui.terminal_resume
         {
             reporter.clear(&mut std::io::stdout());

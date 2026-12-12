@@ -135,6 +135,17 @@ Preserve the new/resume/fork policy tests in `daemon_startup_tests.rs`, the real
 PTY/socket checks in `tests/suite/daemon_compatibility.rs`, and the explicit
 remote reconnect test in `tests/suite/reconnect.rs` when porting this patch.
 
+## Restarting Codex in the same terminal
+
+After installing a new binary, use `/restart` in an idle local Codex window.
+It gracefully shuts down the local backend and relaunches through the original
+installation path, following any updated symlink. A saved chat resumes by ID
+in its current working directory. An unused chat reopens with a blank composer.
+The command does not update the installation, send the original prompt again,
+or continue a running tool. It refuses to restart with unsent or queued input
+or running tasks. Remote, shared-server, and ephemeral sessions are excluded.
+Inside tmux it replaces Codex in the same pane; it does not restart tmux.
+
 ## Terminal titles
 
 Codex emits ordinary OSC titles using the configured project, thread, status

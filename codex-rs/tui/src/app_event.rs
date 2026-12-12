@@ -905,6 +905,8 @@ pub(crate) enum AppEvent {
     /// escape hatch that skips shutdown and may drop in-flight work (e.g.,
     /// background tasks, rollout flush, or child process cleanup).
     Exit(ExitMode),
+    /// Gracefully exit and let the CLI replace this process.
+    Restart,
     /// The user accepted stopping other sessions owned by this embedded server.
     ConfirmedEmbeddedExit(ExitMode),
     ViewerQuit {

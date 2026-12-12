@@ -61,6 +61,38 @@ async fn thread_close_exits_only_when_displayed_thread_is_unloaded() -> Result<(
 }
 
 #[tokio::test]
+async fn restart_uses_the_saved_conversation_and_refuses_unsent_input() -> Result<()> {
+    let (mut app, _events, _commands) = make_test_app_with_channels().await;
+    let mut server = Box::pin(crate::start_embedded_app_server_for_picker(&app.config)).await?;
+    let started = server.start_thread(&app.config).await?;
+    let thread_id = started.session.thread_id;
+    server
+        .thread_set_name(thread_id, "restart test".into())
+        .await?;
+    app.enqueue_primary_thread_session(started.session, started.turns)
+        .await?;
+    let mut tui = crate::tui::test_support::make_test_tui()?;
+    tui.restart_executable = Some(std::env::current_exe()?);
+    app.drain_active_thread_events(&mut tui).await?;
+    let cwd = app.chat_widget.session_cwd().to_path_buf();
+    app.chat_widget.insert_str("draft that must not be lost");
+    let result =
+        crate::boxed_future!(app.handle_event(&mut tui, &mut server, AppEvent::Restart)).await?;
+    assert!(matches!(result, AppRunControl::Continue));
+    app.chat_widget.apply_external_edit(String::new());
+
+    let result =
+        crate::boxed_future!(app.handle_event(&mut tui, &mut server, AppEvent::Restart)).await?;
+    assert!(matches!(
+        result,
+        AppRunControl::Exit(ExitReason::Restart { thread_id: Some(id), cwd: target })
+            if id == thread_id && target == cwd
+    ));
+    server.shutdown().await?;
+    Ok(())
+}
+
+#[tokio::test]
 async fn failed_close_status_read_reconnects_remote_or_closes_embedded() -> Result<()> {
     for (failure, expected_reads, offline) in [
         ("disconnect", 1, true),

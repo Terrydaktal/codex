@@ -549,6 +549,10 @@ pub enum ExitReason {
     #[default]
     UserRequested,
     TurnInterrupted,
+    Restart {
+        thread_id: Option<ThreadId>,
+        cwd: PathBuf,
+    },
     Fatal(String),
 }
 

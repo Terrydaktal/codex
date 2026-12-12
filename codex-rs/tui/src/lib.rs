@@ -2274,9 +2274,11 @@ async fn run_ratatui_app(
         shared,
         daemon_cli_executable,
         terminal_resume,
+        restart_executable,
         ..
     } = cli;
     tui.terminal_resume = terminal_resume.map(terminal_resume::Reporter::new);
+    tui.restart_executable = restart_executable;
     let images = shared.into_inner().images;
 
     // Persistent app-server resumes may attach to an already-running thread,

@@ -1321,6 +1321,7 @@ impl App {
             AppEvent::StopCommitAnimation => {
                 self.commit_animation = None;
             }
+            AppEvent::Restart => return self.restart(tui, app_server).await,
             AppEvent::Exit(mode)
                 if matches!(self.app_server_target, AppServerTarget::Embedded)
                     && (self.threads.overview.threads.iter().any(|(id, thread)| {
@@ -4611,6 +4612,104 @@ impl App {
                     .report_config_save_error(format!("Failed to remove shortcut: {err}"));
             }
         }
+    }
+
+    async fn restart(
+        &mut self,
+        tui: &mut tui::Tui,
+        app_server: &mut AppServerSession,
+    ) -> Result<AppRunControl> {
+        if !matches!(self.app_server_target, AppServerTarget::Embedded)
+            || self.is_offline()
+            || self.config.ephemeral
+            || self.agents_overview_has_focus()
+            || self.chat_widget.dot_room.is_some()
+            || self.chat_widget.is_read_only_view()
+            || self
+                .chat_widget
+                .thread_id()
+                .is_some_and(|id| self.threads.agent_navigation.is_parent_owned(id))
+        {
+            self.chat_widget.add_error_message(
+                "/restart requires a local conversation with saved history enabled.".into(),
+            );
+            return Ok(AppRunControl::Continue);
+        }
+        if self.chat_widget.is_user_turn_pending_or_running()
+            || self.chat_widget.has_unsent_input()
+            || self.chat_widget.may_receive_realtime_transcripts()
+            || self.threads.overview.threads.values().any(|thread| {
+                matches!(
+                    thread.as_ref().map(|thread| &thread.status),
+                    Some(ThreadStatus::Active { .. })
+                )
+            })
+            || self.running_side_thread_id().await.is_some()
+        {
+            self.chat_widget.add_error_message(
+                "Wait for running tasks to finish and clear or send queued input before /restart."
+                    .into(),
+            );
+            return Ok(AppRunControl::Continue);
+        }
+
+        let current_id = self.chat_widget.thread_id();
+        if let Some(id) = current_id
+            && self.active_turn_id_for_thread(id).await.is_some()
+        {
+            self.chat_widget
+                .add_error_message("Wait for the current task to finish before /restart.".into());
+            return Ok(AppRunControl::Continue);
+        }
+
+        let saved = match (current_id, self.chat_widget.rollout_path()) {
+            (Some(id), Some(path)) => match tokio::fs::metadata(path).await {
+                Ok(metadata) if metadata.is_file() && metadata.len() > 0 => Some(id),
+                Err(error) if error.kind() == std::io::ErrorKind::NotFound => None,
+                _ => {
+                    self.chat_widget.add_error_message(
+                        "Codex could not verify the saved conversation; it has not restarted."
+                            .into(),
+                    );
+                    return Ok(AppRunControl::Continue);
+                }
+            },
+            _ => None,
+        };
+        if saved.is_none() && self.chat_widget.has_persistable_activity() {
+            self.chat_widget.add_error_message(
+                "Codex could not verify the saved conversation; it has not restarted.".into(),
+            );
+            return Ok(AppRunControl::Continue);
+        }
+        let launcher_available = if let Some(path) = &tui.restart_executable
+            && let Ok(metadata) = tokio::fs::metadata(path).await
+        {
+            #[cfg(unix)]
+            {
+                use std::os::unix::fs::PermissionsExt;
+                metadata.is_file() && metadata.permissions().mode() & 0o111 != 0
+            }
+            #[cfg(not(unix))]
+            metadata.is_file()
+        } else {
+            false
+        };
+        if !launcher_available {
+            self.chat_widget.add_error_message(
+                "Codex could not find an executable at its launch path; it has not restarted."
+                    .into(),
+            );
+            return Ok(AppRunControl::Continue);
+        }
+        let cwd = self.chat_widget.session_cwd().to_abs_path()?.to_path_buf();
+        self.show_shutdown_feedback(tui)?;
+        self.handle_exit_mode(app_server, ExitMode::ShutdownFirst)
+            .await;
+        Ok(AppRunControl::Exit(ExitReason::Restart {
+            thread_id: saved,
+            cwd,
+        }))
     }
 
     pub(super) async fn handle_exit_mode(

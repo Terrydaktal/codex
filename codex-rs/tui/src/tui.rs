@@ -734,6 +734,7 @@ enum DeferredClear {
 
 pub struct Tui {
     pub(crate) terminal_resume: Option<Box<crate::terminal_resume::Reporter>>,
+    pub(crate) restart_executable: Option<std::path::PathBuf>,
     pub(crate) link_hover: link_pointer::LinkHover,
     frame_requester: FrameRequester,
     shortcut_hud: Option<crate::bottom_pane::ShortcutHud>,
@@ -827,6 +828,7 @@ impl Tui {
 
         Self {
             terminal_resume: None,
+            restart_executable: None,
             link_hover: link_pointer::LinkHover::default(),
             frame_requester,
             shortcut_hud: None,

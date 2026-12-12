@@ -32,6 +32,8 @@
     "codex-rs/core/src/session/input_queue/recall.rs",
     "codex-rs/core/src/agent/fork_budget.rs",
     "codex-rs/core/src/agent/fork_budget_tests.rs",
+    "codex-rs/cli/src/restart.rs",
+    "codex-rs/cli/src/restart_tests.rs",
     "codex-rs/app-server-protocol/src/protocol/v2/turn_input_recall.rs",
     "codex-rs/app-server/src/request_processors/turn_processor/input_recall.rs",
     "codex-rs/app-server/tests/suite/v2/turn_input_recall.rs",

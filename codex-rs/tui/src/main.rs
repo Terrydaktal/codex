@@ -46,6 +46,7 @@ fn main() -> anyhow::Result<()> {
                 true
             }
             ExitReason::UserRequested | ExitReason::TurnInterrupted => false,
+            ExitReason::Restart { .. } => anyhow::bail!("Use the codex CLI to restart in place."),
         };
 
         exit_info.print_exit_messages();

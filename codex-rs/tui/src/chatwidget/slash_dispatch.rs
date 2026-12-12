@@ -560,6 +560,9 @@ impl ChatWidget {
             SlashCommand::Memories => {
                 self.open_memories_popup();
             }
+            SlashCommand::Restart => {
+                self.app_event_tx.send(AppEvent::Restart);
+            }
             SlashCommand::Quit | SlashCommand::Exit => {
                 self.request_viewer_quit();
             }
@@ -1455,6 +1458,7 @@ impl ChatWidget {
             | SlashCommand::Experimental
             | SlashCommand::AutoReview
             | SlashCommand::Memories
+            | SlashCommand::Restart
             | SlashCommand::Quit
             | SlashCommand::Exit
             | SlashCommand::Logout

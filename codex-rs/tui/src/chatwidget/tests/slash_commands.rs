@@ -1634,6 +1634,18 @@ async fn slash_exit_aliases_request_exit() {
 }
 
 #[tokio::test]
+async fn slash_restart_dispatches_a_restart_not_a_quit() {
+    let (mut chat, mut rx, _op_rx) = make_chatwidget_manual(/*model_override*/ None).await;
+
+    submit_composer_text(&mut chat, "/restart");
+
+    assert!(
+        std::iter::from_fn(|| rx.try_recv().ok()).any(|event| matches!(event, AppEvent::Restart))
+    );
+    assert!(!SlashCommand::Restart.available_during_task());
+}
+
+#[tokio::test]
 async fn slash_logout_requests_app_server_logout() {
     let (mut chat, mut rx, _op_rx) = make_chatwidget_manual(/*model_override*/ None).await;
 

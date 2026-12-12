@@ -73,6 +73,7 @@ mod migrate_rollouts;
 mod plugin_cmd;
 mod queue_cmd;
 mod remote_control_cmd;
+mod restart;
 #[cfg(target_os = "windows")]
 mod sandbox_setup;
 mod sandbox_uninstall;
@@ -767,7 +768,9 @@ fn handle_app_exit(
             eprintln!("ERROR: {message}");
             true
         }
-        ExitReason::UserRequested | ExitReason::TurnInterrupted => false,
+        ExitReason::UserRequested | ExitReason::TurnInterrupted | ExitReason::Restart { .. } => {
+            false
+        }
     };
 
     let update_action = exit_info.update_action;
@@ -1039,6 +1042,9 @@ fn main() -> anyhow::Result<()> {
     // arg0_dispatch strips the credential before any helpers or threads start.
     let resume_token = std::env::var(codex_arg0::TERMINAL_RESUME_TOKEN_ENV).ok();
     let remote_control_disabled = codex_app_server::take_remote_control_disabled_env();
+    let launcher = restart::Launcher::capture(resume_token.as_deref(), remote_control_disabled);
+    let restart_executable = launcher.executable.clone();
+    let (restart_tx, restart_rx) = std::sync::mpsc::channel();
     arg0_dispatch_or_else(move |arg0_paths: Arg0DispatchPaths| async move {
         #[cfg(any(target_os = "linux", target_os = "macos"))]
         if std::env::args_os().nth(1).as_deref()
@@ -1055,12 +1061,23 @@ fn main() -> anyhow::Result<()> {
         #[cfg(all(target_os = "linux", target_env = "gnu"))]
         let _memory_reclaimer = memory_allocator::start();
         // Finish polling the large subcommand dispatcher before polling interactive TUI events.
-        let dispatch = dispatch_cli(arg0_paths, remote_control_disabled, resume_token);
+        let dispatch = dispatch_cli(
+            arg0_paths,
+            remote_control_disabled,
+            resume_token,
+            restart_tx,
+            restart_executable,
+        );
         if let Some(tui) = Box::pin(dispatch).await? {
             tui.await?;
         }
         Ok(())
-    })
+    })?;
+    // After returning from arg0 dispatch, terminal guards, Tokio and the old server are gone.
+    if let Ok(restart) = restart_rx.try_recv() {
+        launcher.run(restart)?;
+    }
+    Ok(())
 }
 
 // ProxyCommand needs to send EOF to OpenSSH while it can still read stdin.
@@ -1079,6 +1096,8 @@ async fn dispatch_cli(
     arg0_paths: Arg0DispatchPaths,
     remote_control_disabled: bool,
     resume_token: Option<String>,
+    restart_tx: std::sync::mpsc::Sender<restart::Relaunch>,
+    restart_executable: Option<PathBuf>,
 ) -> anyhow::Result<Option<impl Future<Output = anyhow::Result<()>>>> {
     let mut cli = config_override_args::try_parse_from(std::env::args_os())
         .unwrap_or_else(|error| error.exit());
@@ -1157,8 +1176,20 @@ async fn dispatch_cli(
 
     let launch_tui = move |mut interactive: TuiCli, remote, auth_token_env, arg0_paths| async move {
         interactive.configure_terminal_resume(resume_token);
+        interactive.restart_executable = restart_executable;
+        let restart_options = restart::LaunchOptions::from_cli(&interactive);
         let exit_info =
             run_interactive_tui(interactive, remote, auth_token_env, arg0_paths).await?;
+        if let ExitReason::Restart { thread_id, cwd } = exit_info.exit_reason {
+            for warning in exit_info.archive_warnings {
+                eprintln!("{warning}");
+            }
+            let restart = restart_options.with_target(thread_id.map(|id| id.to_string()), cwd);
+            restart_tx
+                .send(restart)
+                .map_err(|_| anyhow::anyhow!("Could not hand off the Codex restart"))?;
+            return Ok(());
+        }
         handle_app_exit(exit_info, daemon_cli_executable.as_deref())
     };
     let open_agents_overview = matches!(&subcommand, Some(Subcommand::Agents(_)));

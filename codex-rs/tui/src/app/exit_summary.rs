@@ -141,7 +141,7 @@ impl App {
                         })
                 }
                 ExitReason::Fatal(_) => true,
-                ExitReason::TurnInterrupted => false,
+                ExitReason::TurnInterrupted | ExitReason::Restart { .. } => false,
             };
             let stop_hint = turn_may_be_running.then(|| {
                 self.keymap
@@ -194,6 +194,7 @@ impl AppExitInfo {
             && let Some(thread_id) = self.thread_id
         {
             let message = match self.exit_reason {
+                ExitReason::Restart { .. } => "Restarting Codex.",
                 ExitReason::UserRequested if disconnect.stop_hint.is_none() => {
                     "Disconnected. No turn is running."
                 }

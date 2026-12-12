@@ -20,6 +20,10 @@ pub struct Cli {
     #[clap(skip)]
     pub daemon_cli_executable: Option<AbsolutePathBuf>,
 
+    /// Internal: unresolved launcher path for an in-place CLI restart.
+    #[clap(skip)]
+    pub restart_executable: Option<std::path::PathBuf>,
+
     #[clap(skip)]
     pub(crate) terminal_resume: Option<crate::terminal_resume::Launch>,
 
