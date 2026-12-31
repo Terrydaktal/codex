@@ -246,6 +246,38 @@ impl SqliteConfig {
         self
     }
 
+    /// Switch conversation databases before startup, leaving shared logs in place.
+    pub fn for_project_sessions(&self, home: AbsolutePathBuf) -> Self {
+        Self::from_sqlite_home_with_nfs_enforcement(home, self.enforce_delete_on_nfs)
+            .with_local_logs_home(self.logs_home().to_path_buf())
+            .with_portable_project_sessions()
+    }
+
+    /// Don't hide older global chats behind a newly created empty project store.
+    /// Only called on first launch; never create or migrate the global DB here.
+    pub async fn has_project_threads(&self, root: &Path, git: bool) -> anyhow::Result<bool> {
+        let path = self.state_db_path();
+        if !tokio::fs::try_exists(&path).await? {
+            return Ok(false);
+        }
+        let mut connection = SqliteConnectOptions::new()
+            .filename(path)
+            .read_only(true)
+            .connect()
+            .await?;
+        let root = root
+            .to_str()
+            .ok_or_else(|| anyhow::anyhow!("non-UTF-8 project path"))?;
+        Ok(sqlx::query_scalar(
+            "SELECT EXISTS(SELECT 1 FROM threads WHERE cwd = ?1
+             OR (?2 AND substr(cwd, 1, length(?1) + 1) = ?1 || '/'))",
+        )
+        .bind(root)
+        .bind(git)
+        .fetch_one(&mut connection)
+        .await?)
+    }
+
     /// Select the logs directory without accessing it until its database is opened.
     pub fn with_local_logs_home(mut self, home: PathBuf) -> Self {
         self.local_logs_dir = Some(LocalLogsDir::new(home));

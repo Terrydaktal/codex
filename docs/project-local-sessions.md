@@ -1,15 +1,31 @@
 # Project-local Codex conversations
 
-In the Codex fork on Unix, an opted-in project keeps its conversation state in
-a private `.codex/state/` directory, separate from `.codex/config.toml` and
-other project configuration. Start Codex in the project root or any
-subdirectory. The closest opted-in ancestor is used, so `codex resume --last`
+On Unix a persistent local launch of the Codex TUI, exec or stdio app server
+automatically initializes a private `.codex/state/` for a new project under
+your home directory. This is separate from `.codex/config.toml`. It uses the
+nearest Git worktree root, or the launch directory outside Git. An existing
+private store in the directory or an ancestor takes precedence. This means
+`codex resume --last`
 and the resume picker are scoped to that project. `--all` does not escape the
 project store. A separate Codex window in a different opted-in project uses a
 different store. Local TUI windows use an embedded app server for these stores;
 explicit remote connections still use the remote server's store.
 To switch to a different project store, start Codex in that project. Changing
 directories within a running conversation does not move it to another store.
+
+No store is automatically created at home, at `~/Dev`, `~/repos` or `~/tasks`,
+outside home, in top-level hidden directories, in `~/tmp` or `~/Temp`, or
+inside Git or Codex metadata. These launches normally use global history.
+Set `CODEX_PROJECT_SESSIONS=0` to force global history, including in an
+existing project. Managed SQLite-home requirements take precedence.
+
+On first use Codex writes a local Git ignore rule and publishes the private
+`project-sessions-v1` marker last. It never adopts an existing unmarked
+`state/`, follows a symlink in place of `.codex`, or overwrites project config.
+If initialization is unsafe or unavailable, or the global database still
+lists chats for the project, Codex warns and continues using global history.
+Migrate those chats before switching stores so an empty local store cannot
+hide them. Config discovery alone does not initialize a project.
 
 The directory holds active and archived JSONL rollouts, thread metadata,
 paginated history indexes, queue and goal data, and Codex-managed goal
@@ -67,7 +83,7 @@ stores are not overwritten. After migration reopen with the new binary. Do
 not continue the same chats with an older global-only binary, since it can
 append to the retained original instead of the project copy.
 
-## Start an empty project store
+## Manually opt in outside the automatic defaults
 
 From its intended root, before starting Codex:
 

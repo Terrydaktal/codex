@@ -576,7 +576,7 @@ pub async fn run_main_with_transport_options(
         .await?;
     let mut config_warnings = Vec::new();
     let mut plugin_startup_config = PluginStartupConfig::Current;
-    let config = match startup.config {
+    let mut config = match startup.config {
         Ok(config) => config,
         Err(err) if is_unsupported_untrusted_approval_policy_error(&err) => {
             return Err(err);
@@ -651,6 +651,13 @@ pub async fn run_main_with_transport_options(
     .map(Arc::new)
     .map_err(std::io::Error::other)?;
 
+    if matches!(&transport, AppServerTransport::Stdio)
+        && environment_manager
+            .default_environment()
+            .is_some_and(|env| !env.is_remote())
+    {
+        config.initialize_project_sessions().await;
+    }
     let otel = codex_core::otel_init::build_provider(
         &config,
         env!("CARGO_PKG_VERSION"),

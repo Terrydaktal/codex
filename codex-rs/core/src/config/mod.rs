@@ -245,6 +245,7 @@ pub(crate) use permissions::is_builtin_permission_profile_name;
 pub use permissions::network_proxy_config_from_profile_network;
 pub use permissions::resolve_permission_profile;
 pub use project_sessions::discover_project_session_home;
+pub use project_sessions::may_use_project_sessions;
 pub(crate) use resolved_permission_profile::PermissionProfileState;
 pub use token_budget_startup::TokenBudgetStartupConfig;
 pub use windows_sandbox_config::PreparedWindowsSandboxConfig;
@@ -1054,7 +1055,7 @@ pub struct Config {
     /// Directory containing all Codex state (defaults to `~/.codex` but can be
     /// overridden by the `CODEX_HOME` environment variable).
     pub codex_home: AbsolutePathBuf,
-    /// Private project-local conversation data, when explicitly opted in.
+    /// Private project-local conversation data, when available.
     pub project_session_home: Option<AbsolutePathBuf>,
 
     /// Resolved configuration shared by all Codex SQLite databases.

@@ -71,6 +71,21 @@ class Migration(unittest.TestCase):
             check=True, text=True, capture_output=True,
         )
 
+    def test_container_does_not_capture_children_or_get_its_own_store(self):
+        for name in ("Dev", "repos", "tasks"):
+            container = self.root / name
+            project = container / "nested"
+            project.mkdir(parents=True)
+            (container / ".git").mkdir()
+            with self.database(self.source / "state_5.sqlite") as db:
+                db.execute("UPDATE threads SET cwd = ? WHERE id = ?", (str(container), FIRST))
+                db.execute("UPDATE threads SET cwd = ? WHERE id = ?", (str(project), SECOND))
+            with self.assertRaises(subprocess.CalledProcessError) as rejected:
+                self.run_migration("--apply", project=container)
+            self.assertIn("missing or unscoped project directory", rejected.exception.stdout)
+            self.assertFalse((container / NEW_STORE).exists())
+            self.assertIn("1 ready", self.run_migration(project=project).stdout)
+
     def test_dry_run_has_no_effects_and_apply_keeps_only_owned_threads(self):
         home = self.a / NEW_STORE
         self.assertIn("1 ready", self.run_migration().stdout)

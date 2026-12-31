@@ -218,10 +218,85 @@ def verify(binary, paginated, adopt_legacy):
             assert rpc.request("thread/list", {"useStateDbOnly": True})["data"] == []
 
 
+def verify_automatic(binary):
+    with tempfile.TemporaryDirectory() as temp:
+        home = Path(temp).resolve()
+        shared = home / ".codex"
+        shared.mkdir(mode=0o700)
+        (shared / "config.toml").write_text(
+            'model_provider = "fixture"\n'
+            '[model_providers.fixture]\nname = "Offline fixture"\n'
+            'base_url = "http://127.0.0.1:1/v1"\n'
+        )
+        env = {"HOME": str(home), "CODEX_HOME": str(shared), "PATH": os.environ["PATH"]}
+        old = home / "old"
+        old.mkdir()
+        write_rollout(shared, old)
+
+        def launch(cwd, **extra):
+            with server(binary, cwd, {**env, **extra}) as rpc:
+                rpc.request("thread/list", {"useStateDbOnly": True})
+
+        for path in [home, home / "Dev", home / "tasks", home / "repos"]:
+            path.mkdir(exist_ok=True)
+            launch(path)
+            assert not (path / NEW_STORE).exists()
+        with server(binary, old, env) as rpc:
+            listed = rpc.request("thread/list", {"useStateDbOnly": True})
+            assert [item["id"] for item in listed["data"]] == [THREAD], listed
+        assert not (old / NEW_STORE).exists()
+
+        project = home / "Dev" / "example"
+        nested = project / "src"
+        nested.mkdir(parents=True)
+        subprocess.run(["git", "-C", project, "init", "-q"], check=True)
+        config = project / ".codex"
+        config.mkdir()
+        (config / "config.toml").write_text("# preserve\n")
+        launch(nested, CODEX_PROJECT_SESSIONS="0")
+        store = project / NEW_STORE
+        assert not store.exists()
+        launch(nested)
+        assert not (nested / NEW_STORE).exists()
+        assert (config / "config.toml").read_text() == "# preserve\n"
+        assert store.stat().st_mode & 0o777 == 0o700
+        assert (store / "project-sessions-v1").stat().st_mode & 0o777 == 0o600
+        assert (store / "state_5.sqlite").is_file()
+        subprocess.run(["git", "-C", project, "check-ignore", "-q", ".codex/state/sessions/example.jsonl"], check=True)
+
+        plain = home / "tasks" / "plain"
+        (plain / "sub").mkdir(parents=True)
+        launch(plain)
+        launch(plain / "sub")
+        assert (plain / NEW_STORE / "project-sessions-v1").is_file()
+        assert not (plain / "sub" / NEW_STORE).exists()
+
+        other = home / "conflict"
+        other.mkdir()
+        (other / ".codex").symlink_to(shared, target_is_directory=True)
+        launch(other)
+        assert not (shared / "state").exists()
+        collision = home / "collision"
+        collision.mkdir()
+        (collision / ".codex").write_text("unrelated data")
+        launch(collision)
+        assert (collision / ".codex").read_text() == "unrelated data"
+        unsafe = home / "unsafe"
+        (unsafe / ".codex").mkdir(parents=True)
+        (unsafe / ".codex").chmod(0o777)
+        launch(unsafe)
+        assert not (unsafe / NEW_STORE).exists()
+        occupied = home / "occupied"
+        (occupied / NEW_STORE).mkdir(parents=True, mode=0o700)
+        launch(occupied)
+        assert not list((occupied / NEW_STORE).iterdir())
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("binary", type=Path)
     executable = parser.parse_args().binary.resolve(strict=True)
+    verify_automatic(executable)
     verify(executable, paginated=False, adopt_legacy=False)
     verify(executable, paginated=False, adopt_legacy=True)
     verify(executable, paginated=True, adopt_legacy=True)

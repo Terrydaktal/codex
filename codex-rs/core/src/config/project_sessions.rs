@@ -1,4 +1,4 @@
-//! Explicit opt-in to a portable, process-local conversation store.
+//! Discovery is read-only. Only a local, persistent session launch may create a store.
 
 use std::path::Path;
 use std::path::PathBuf;
@@ -6,6 +6,157 @@ use std::path::PathBuf;
 const LEGACY_STATE_DIR: &str = ".codex-state";
 const STATE_DIR: &str = ".codex/state";
 const MARKER: &str = "project-sessions-v1";
+
+#[cfg(unix)]
+fn automatic_root(cwd: &Path, home: &Path) -> Option<PathBuf> {
+    let relative = cwd.strip_prefix(home).ok()?;
+    let first = relative.components().next()?.as_os_str().to_str()?;
+    if first.starts_with('.')
+        || matches!(first, "tmp" | "Temp")
+        || relative.components().any(|c| {
+            matches!(
+                c.as_os_str().to_str(),
+                Some(".codex" | ".codex-state" | ".git")
+            )
+        })
+    {
+        return None;
+    }
+    let container = home.join(first);
+    let boundary = if matches!(first, "Dev" | "tasks" | "repos") {
+        container.as_path()
+    } else {
+        home
+    };
+    if cwd == boundary {
+        return None;
+    }
+    let root = cwd
+        .ancestors()
+        .take_while(|path| *path != boundary)
+        .find(|path| path.join(".git").symlink_metadata().is_ok())
+        .unwrap_or(cwd);
+    Some(root.to_owned())
+}
+
+#[cfg(unix)]
+fn candidate(cwd: &Path) -> Option<PathBuf> {
+    if std::env::var_os("CODEX_PROJECT_SESSIONS").as_deref() == Some(std::ffi::OsStr::new("0")) {
+        return None;
+    }
+    automatic_root(
+        &cwd.canonicalize().ok()?,
+        &dirs::home_dir()?.canonicalize().ok()?,
+    )
+}
+
+/// Decide on embedded startup without writing anything during daemon selection.
+pub fn may_use_project_sessions(cwd: &Path) -> bool {
+    #[cfg(unix)]
+    if candidate(cwd).is_some() {
+        return true;
+    }
+    discover_project_session_home(cwd).is_some()
+}
+
+impl super::Config {
+    pub async fn initialize_project_sessions(&mut self) {
+        #[cfg(unix)]
+        {
+            if self.ephemeral
+                || self.project_session_home.is_some()
+                || self
+                    .config_layer_stack
+                    .requirements_toml()
+                    .sqlite_home
+                    .is_some()
+            {
+                return;
+            }
+            let Some(root) = candidate(self.cwd.as_path()) else {
+                return;
+            };
+            if root.starts_with(self.codex_home.as_path()) {
+                return;
+            }
+            match initialize(&root, &self.sqlite).await {
+                Ok(path) => {
+                    self.sqlite = self.sqlite.for_project_sessions(path.clone());
+                    self.project_session_home = Some(path);
+                }
+                Err(error) => self.startup_warnings.push(format!(
+                    "Using global Codex history for {}: {error}",
+                    root.display()
+                )),
+            }
+        }
+    }
+}
+
+#[cfg(unix)]
+async fn initialize(
+    root: &Path,
+    sqlite: &codex_state::SqliteConfig,
+) -> anyhow::Result<super::AbsolutePathBuf> {
+    if sqlite
+        .has_project_threads(root, root.join(".git").exists())
+        .await?
+    {
+        anyhow::bail!("existing global chats need migration before creating a local store");
+    }
+    let root = root.to_owned();
+    let path = tokio::task::spawn_blocking(move || create_store(&root)).await??;
+    Ok(super::AbsolutePathBuf::try_from(path)?)
+}
+
+#[cfg(unix)]
+fn create_store(root: &Path) -> std::io::Result<PathBuf> {
+    use std::fs;
+    use std::io::Error;
+    use std::io::ErrorKind;
+    use std::io::Write;
+    use std::os::unix::fs::DirBuilderExt;
+    use std::os::unix::fs::MetadataExt;
+    use std::os::unix::fs::OpenOptionsExt;
+
+    let uid = unsafe { libc::geteuid() };
+    let safe = |dir: &fs::Metadata| dir.is_dir() && dir.uid() == uid && dir.mode() & 0o022 == 0;
+    if !safe(&root.symlink_metadata()?) {
+        return Err(Error::other("unsafe project ownership or permissions"));
+    }
+    let config = root.join(".codex");
+    let mkdir = |path: &Path| fs::DirBuilder::new().mode(0o700).create(path);
+    match mkdir(&config) {
+        Ok(()) => {}
+        Err(err) if err.kind() == ErrorKind::AlreadyExists => {}
+        Err(err) => return Err(err),
+    }
+    let directory = fs::File::options()
+        .read(true)
+        .custom_flags(libc::O_NOFOLLOW | libc::O_DIRECTORY)
+        .open(&config)?;
+    if !safe(&directory.metadata()?) {
+        return Err(Error::other("unsafe .codex ownership or permissions"));
+    }
+    // Serialize first launches. Never claim a pre-existing, unmarked state directory.
+    directory.lock()?;
+    if let Some(existing) = discover_project_session_home(root) {
+        return Ok(existing);
+    }
+    let state = root.join(STATE_DIR);
+    mkdir(&state).map_err(|err| Error::new(err.kind(), format!("{}: {err}", state.display())))?;
+    let private_file = |name: &str| {
+        fs::File::options()
+            .create_new(true)
+            .write(true)
+            .mode(0o600)
+            .open(state.join(name))
+    };
+    private_file(".gitignore")?.write_all(b"*\n")?;
+    // Publish last. An interrupted initialization must not be mistaken for a store.
+    private_file(MARKER)?;
+    Ok(state)
+}
 
 /// Find the nearest opted-in ancestor of the effective working directory.
 ///

@@ -28,6 +28,7 @@ ID_PATTERN = re.compile(r"([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})\.jsonl(?
 FILTERS = {
     "state_5.sqlite": {
         "threads": "id",
+        "session_model_ids": "session_id",
         "thread_dynamic_tools": "thread_id",
         "thread_attachments": "thread_id",
         "thread_read_receipts": "thread_id",
@@ -105,9 +106,12 @@ def owning_project(cwd, base):
     path = candidate.resolve()
     if path == base or not path.is_relative_to(base):
         return None
-    # Stop above the user's home. A home-level repo is not a project boundary.
+    # A store in a container would capture unrelated projects below it.
+    containers = {base / name for name in ("Dev", "repos", "tasks")}
+    if path in containers:
+        return None
     for ancestor in (path, *path.parents):
-        if ancestor == base:
+        if ancestor == base or ancestor in containers:
             break
         config_dir = ancestor / ".codex"
         if (

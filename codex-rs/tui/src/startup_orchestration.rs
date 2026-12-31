@@ -309,7 +309,7 @@ pub(super) async fn run_main_inner(
     if explicit_remote_endpoint.is_none()
         && daemon_exclusion.is_none()
         && let Some(cwd) = cli.cwd.clone().or_else(|| std::env::current_dir().ok())
-        && crate::legacy_core::config::discover_project_session_home(&cwd).is_some()
+        && crate::legacy_core::config::may_use_project_sessions(&cwd)
     {
         daemon_exclusion = Some("project-local conversation storage");
     }
@@ -614,6 +614,11 @@ pub(super) async fn run_main_inner(
             strict_config,
         ))
         .await?;
+    if app_server_target == AppServerTarget::Embedded
+        && !prepared_environment_manager.default_environment_is_remote()
+    {
+        config.initialize_project_sessions().await;
+    }
     if app_server_target == AppServerTarget::Cloud {
         cloud_backend::validate_cli_config(&config).map_err(std::io::Error::other)?;
     }
