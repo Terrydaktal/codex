@@ -276,6 +276,15 @@ pub(crate) fn is_active() -> bool {
     ACTIVE.load(Ordering::Relaxed)
 }
 
+pub(crate) fn is_clear_only(key: KeyEvent) -> bool {
+    is_active()
+        && crate::key_hint::normalize_key_parts(key.code, key.modifiers)
+            == (
+                KeyCode::Char('c'),
+                KeyModifiers::CONTROL | KeyModifiers::SHIFT,
+            )
+}
+
 pub(crate) fn input_origin() -> Option<ViewerOrigin> {
     QUIT_ORIGIN.try_with(|origin| *origin).ok().flatten()
 }

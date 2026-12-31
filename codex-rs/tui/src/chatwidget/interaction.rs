@@ -219,6 +219,12 @@ impl ChatWidget {
         key_event: KeyEvent,
         activation_key: Option<crate::key_hint::KeyBinding>,
     ) -> KeyEventAction {
+        if crate::viewer_quit::is_clear_only(key_event) {
+            if key_event.kind == KeyEventKind::Press && !self.bottom_pane.has_active_view() {
+                self.bottom_pane.clear_composer_for_ctrl_c();
+            }
+            return KeyEventAction::None;
+        }
         if self.handle_quick_dial_menu(key_event) {
             return KeyEventAction::None;
         }
@@ -814,6 +820,33 @@ impl ChatWidget {
         }
     }
 
+    pub(crate) fn clear_draft_or_interrupt_turn(&mut self) {
+        if !self.bottom_pane.has_active_view() && !self.composer_is_empty() {
+            self.bottom_pane.clear_composer_for_ctrl_c();
+            self.refresh_startup_recovery();
+            return;
+        }
+        self.interrupt_current_turn();
+    }
+
+    /// Interrupt without clearing a draft, arming quit or detaching a viewer.
+    fn interrupt_current_turn(&mut self) {
+        self.quit_shortcut_expires_at = None;
+        self.quit_shortcut_key = None;
+        self.bottom_pane.clear_quit_shortcut_hint();
+        if self.pending_image_submission.is_some() {
+            if !self.is_cancellable_work_active() {
+                self.cancel_image_submission();
+                return;
+            }
+            self.requeue_image_submission();
+            self.input_queue.recovered_queue = true;
+        }
+        if self.submit_op(AppCommand::interrupt()) {
+            self.pause_active_goal_for_interrupt();
+        }
+    }
+
     /// Handles a Ctrl+C press at the chat-widget layer.
     ///
     /// The first press arms a time-bounded quit shortcut and shows a footer hint via the bottom
@@ -862,12 +895,7 @@ impl ChatWidget {
 
         if !DOUBLE_PRESS_QUIT_SHORTCUT_ENABLED {
             if self.is_cancellable_work_active() {
-                self.quit_shortcut_expires_at = None;
-                self.quit_shortcut_key = None;
-                self.bottom_pane.clear_quit_shortcut_hint();
-                if self.submit_op(AppCommand::interrupt()) {
-                    self.pause_active_goal_for_interrupt();
-                }
+                self.interrupt_current_turn();
             } else {
                 self.request_viewer_quit();
             }

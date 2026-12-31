@@ -399,6 +399,59 @@ async fn prepare_background_exit_test(
 }
 
 #[tokio::test]
+async fn ctrl_shift_c_clears_draft_before_interrupting_running_turn() -> Result<()> {
+    for origin in [
+        None,
+        Some(crate::viewer_quit::ViewerOrigin::Interrupt {
+            pid: 7,
+            created: 42,
+        }),
+    ] {
+        let (mut app, mut events, mut ops) = make_test_app_with_channels().await;
+        prepare_running_local_daemon(&mut app)?;
+        let (mut server, mut tui) =
+            prepare_background_exit_test(&app, &mut events, &mut ops).await?;
+        let modifiers = if origin.is_some() {
+            KeyModifiers::CONTROL
+        } else {
+            KeyModifiers::CONTROL | KeyModifiers::SHIFT
+        };
+        app.chat_widget
+            .apply_external_edit("next question".to_string());
+        for draft in [Some("next question"), Some("x"), None] {
+            if draft == Some("x") {
+                // A just-typed character may still be buffered as a possible paste.
+                app.chat_widget
+                    .handle_key_event(KeyEvent::new(KeyCode::Char('x'), KeyModifiers::NONE));
+            }
+            crate::viewer_quit::QUIT_ORIGIN
+                .scope(
+                    origin,
+                    app.handle_key_event(
+                        &mut tui,
+                        &mut server,
+                        KeyEvent::new(KeyCode::Char('c'), modifiers),
+                    ),
+                )
+                .await;
+            if let Some(draft) = draft {
+                assert_matches!(
+                    events.try_recv(),
+                    Ok(AppEvent::AppendMessageHistoryEntry { text, .. }) if text == draft
+                );
+            } else {
+                assert_matches!(ops.try_recv(), Ok(Op::Interrupt));
+            }
+            assert!(ops.try_recv().is_err());
+            assert!(app.chat_widget.no_modal_or_popup_active());
+            assert!(app.chat_widget.composer_is_empty());
+            assert!(events.try_recv().is_err());
+        }
+    }
+    Ok(())
+}
+
+#[tokio::test]
 async fn daemon_ctrl_c_shows_background_exit_menu_and_escape_dismisses_it() -> Result<()> {
     let (mut app, mut app_event_rx, mut op_rx) = make_test_app_with_channels().await;
     prepare_running_local_daemon(&mut app)?;

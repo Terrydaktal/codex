@@ -110,6 +110,11 @@ fn direct_terminal_name() -> Option<TerminalName> {
         .then_some(terminal.name)
 }
 
+/// A direct VTE session can encode both Ctrl+C and Ctrl+Shift+C as ETX.
+pub(crate) fn direct_vte_interrupt() -> bool {
+    matches!(direct_terminal_name(), Some(TerminalName::Vte))
+}
+
 /// Only a local foreground terminal can associate a resume report with this PID.
 pub(crate) fn can_report_program_resume() -> bool {
     std::io::stdin().is_terminal()

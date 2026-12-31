@@ -103,6 +103,14 @@ impl StartupDraftPump {
         }
         match event {
             TuiEvent::Key(key) => {
+                if viewer_quit::is_clear_only(key) {
+                    if key.kind == KeyEventKind::Press
+                        && self.initial_screen == StartupDraftInitialScreen::Composer
+                    {
+                        self.bottom_pane.clear_composer_for_ctrl_c();
+                    }
+                    return Ok(());
+                }
                 let key =
                     self.bottom_pane
                         .keymap()

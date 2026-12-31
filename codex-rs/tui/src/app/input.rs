@@ -594,6 +594,22 @@ impl App {
         if self.chat_widget.fork_in_progress {
             return;
         }
+        // tmux reports Ctrl+Shift+C as Ctrl+C with an interrupt origin.
+        // Give a draft priority without opening the daemon exit picker.
+        if key_event.kind == KeyEventKind::Press
+            && matches!(key_event.code, KeyCode::Char('c' | 'C'))
+            && (key_event.modifiers == (KeyModifiers::CONTROL | KeyModifiers::SHIFT)
+                || (key_event.modifiers == KeyModifiers::CONTROL
+                    && (matches!(
+                        crate::viewer_quit::input_origin(),
+                        Some(crate::viewer_quit::ViewerOrigin::Interrupt { .. })
+                    ) || crate::terminal_capabilities::direct_vte_interrupt())))
+            && !self.chat_widget.is_read_only_view()
+            && self.chat_widget.is_user_turn_pending_or_running()
+        {
+            self.chat_widget.clear_draft_or_interrupt_turn();
+            return;
+        }
         if key_event.code == KeyCode::Esc
             && key_event.modifiers.is_empty()
             && key_event.kind == KeyEventKind::Press
