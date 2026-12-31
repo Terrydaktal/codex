@@ -483,6 +483,9 @@ impl<S: EventSource + Default + Unpin> TuiEventStream<S> {
 
     /// Keep pointer input terminal-owned while forwarding keyboard, paste and lifecycle events.
     fn map_crossterm_event(&mut self, event: Event) -> Option<TuiEvent> {
+        if matches!(event, Event::Key(_) | Event::Paste(_) | Event::FocusGained) {
+            crate::viewer_quit::note_activity();
+        }
         match event {
             Event::Key(key_event) => {
                 #[cfg(unix)]
