@@ -56,9 +56,7 @@ impl ChatComposer {
 
     pub(crate) fn attach_clipboard_image(&mut self, url: String) {
         self.dismiss_sparkle();
-        if let Some(pasted) = self.draft.paste_burst.flush_before_modified_input() {
-            self.apply_paste(pasted);
-        }
+        self.flush_pending_input_with_shell_prefix(ShellPrefixHandling::Literal);
         let started_vim_edit = self.begin_direct_edit();
         let elements_before = self.draft.textarea.element_payloads();
         if self.draft.textarea.delete_mouse_selection() {
@@ -70,7 +68,6 @@ impl ChatComposer {
         let label = local_image_label_text(self.attachments.remote_image_urls.len());
         self.draft.textarea.insert_element(&label);
         self.attachments.clear_remote_image_selection();
-        self.draft.paste_burst.clear_after_explicit_paste();
         self.sync_popups();
         if started_vim_edit {
             self.finish_edit();

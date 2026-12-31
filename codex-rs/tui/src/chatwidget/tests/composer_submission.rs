@@ -1114,43 +1114,41 @@ async fn local_clipboard_image_does_not_turn_a_held_bang_into_a_shell_command() 
     let image = image::DynamicImage::new_rgba8(/*width*/ 1, /*height*/ 1);
     chat.attach_clipboard_images([image.clone()], context)
         .unwrap();
-    let image_path = chat.bottom_pane.composer_local_image_paths()[0].clone();
-    chat.handle_key_event(KeyCode::Enter.into());
+    assert!(chat.bottom_pane.composer_local_image_paths().is_empty());
+    let url = crate::clipboard_paste::encode_inline_images([image])
+        .unwrap()
+        .remove(0);
+    assert_eq!(chat.remote_image_urls(), vec![url.clone()]);
 
+    // An inline paste settles held typing before inserting the placeholder.
     let draft = chat.bottom_pane.composer_recovery_snapshot();
-    assert_eq!(draft.text, "[Image #1]!\n");
+    assert_eq!(draft.text, "![Image #1]");
     assert_eq!(draft.command_prefix, Some(CommandPrefixHandling::NO_SHELL));
-    while let Ok(op) = operations.try_recv() {
-        assert!(
-            !matches!(op, Op::RunUserShellCommand { .. } | Op::UserTurn { .. }),
-            "{op:?}"
-        );
-    }
-
-    tokio::time::advance(Duration::from_secs(/*secs*/ 1)).await;
-    chat.handle_paste_burst_tick(FrameRequester::test_dummy());
     chat.handle_key_event(KeyCode::Enter.into());
 
-    let Op::UserTurn { items, .. } = next_submit_op(&mut operations) else {
-        panic!("expected submitted user turn");
+    let items = loop {
+        match operations.try_recv().expect("expected submitted user turn") {
+            Op::RunUserShellCommand { .. } => panic!("image paste started a shell command"),
+            Op::UserTurn { items, .. } => break items,
+            _ => {}
+        }
     };
-    assert_eq!(image::open(&image_path).unwrap(), image);
-    // Queueing the operation alone must not make the copy permanent.
-    chat.app_event_tx.pasted_images.clear();
-    assert!(!image_path.exists());
     let placeholder = "[Image #1]";
     assert_eq!(
         items,
         vec![
-            UserInput::LocalImage {
-                path: image_path,
+            UserInput::Image {
+                image: ImageReference::Inline { url },
                 detail: None,
             },
             UserInput::Text {
-                text: format!("{placeholder}!"),
+                text: format!("!{placeholder}"),
                 text_elements: vec![
-                    TextElement::new((0..placeholder.len()).into(), Some(placeholder.to_string()))
-                        .into(),
+                    TextElement::new(
+                        (1..1 + placeholder.len()).into(),
+                        Some(placeholder.to_string())
+                    )
+                    .into(),
                 ],
             },
         ]

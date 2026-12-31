@@ -5,6 +5,7 @@ use super::*;
 
 impl ChatComposer {
     pub(crate) fn reserve_image_paste(&mut self, cancel: tokio_util::sync::CancellationToken) {
+        self.flush_pending_input_with_shell_prefix(ShellPrefixHandling::Literal);
         self.draft.textarea.reserve_image_paste(cancel);
         self.footer.image_submit_blocked = false;
     }
