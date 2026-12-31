@@ -3096,6 +3096,10 @@ impl App {
                     );
                 }
             }
+            #[cfg(target_os = "linux")]
+            AppEvent::ModelControl(call) => {
+                self.handle_model_control(app_server, call).await;
+            }
             AppEvent::SelectSessionModel { model, effort, service_tier } => {
                 self.request_follow_transcript();
                 self.select_session_model(app_server, model, effort, service_tier).await;

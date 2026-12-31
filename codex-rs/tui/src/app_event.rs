@@ -320,6 +320,8 @@ impl std::fmt::Debug for OriginRequestHandle {
 #[allow(clippy::large_enum_variant)]
 #[derive(Debug, IntoStaticStr)]
 pub(crate) enum AppEvent {
+    #[cfg(target_os = "linux")]
+    ModelControl(crate::app::model_control::Call),
     ThreadViewEvent {
         view_id: crate::backend_id::ThreadViewId,
         event: Box<AppEvent>,

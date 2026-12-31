@@ -386,6 +386,8 @@ impl App {
             startup_try!(target.ensure_backend(app_server.backend_id()));
         }
         let (app_event_tx, mut app_event_rx) = unbounded_channel();
+        #[cfg(target_os = "linux")]
+        let _model_control = super::model_control::listen(app_event_tx.clone());
         let saved_openings = super::sidebar_loading::Openings::default();
         let app_event_tx = AppEventSender::for_app(app_event_tx);
         if let Some(message) = project_config_warning(&config) {

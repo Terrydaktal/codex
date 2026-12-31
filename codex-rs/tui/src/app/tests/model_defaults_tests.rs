@@ -8,6 +8,83 @@ use codex_protocol::config_types::SERVICE_TIER_DEFAULT_REQUEST_VALUE;
 use crossterm::event::KeyCode;
 use pretty_assertions::assert_eq;
 
+#[cfg(target_os = "linux")]
+#[test]
+fn model_control_updates_a_busy_view_without_submitting_its_draft() -> Result<()> {
+    super::session_lifecycle_requests::run_embedded_tui_scenario(
+        "tui-model-control",
+        busy_model_control_scenario,
+    )
+}
+
+#[cfg(target_os = "linux")]
+async fn busy_model_control_scenario() -> Result<()> {
+    use serde_json::Value;
+    use serde_json::json;
+    use std::io::Read;
+    use std::io::Write;
+    use std::os::linux::net::SocketAddrExt;
+    use std::os::unix::net::SocketAddr;
+    use std::os::unix::net::UnixStream;
+
+    let (mut app, _events, _ops) = Box::pin(make_test_app_with_channels()).await;
+    let mut server = Box::pin(crate::start_embedded_app_server_for_picker(&app.config)).await?;
+    let started = Box::pin(server.start_thread(&app.config)).await?;
+    let id = started.session.thread_id;
+    Box::pin(app.enqueue_primary_thread_session(started.session, started.turns)).await?;
+    let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel();
+    let _listener = crate::app::model_control::listen(tx).expect("private listener");
+    let mut tui = crate::tui::test_support::make_test_tui()?;
+    app.chat_widget
+        .handle_server_notification(turn_started_notification(id, "running"), None);
+    app.chat_widget.apply_external_edit("unsent text".into());
+
+    let mut exchange = async |request: Value| -> Result<Value> {
+        let client = tokio::task::spawn_blocking(move || {
+            let name = format!("codex-model-v1-{}", std::process::id());
+            let addr = SocketAddr::from_abstract_name(name).unwrap();
+            let mut stream = UnixStream::connect_addr(&addr).unwrap();
+            stream.write_all(request.to_string().as_bytes()).unwrap();
+            stream.shutdown(std::net::Shutdown::Write).unwrap();
+            let mut data = Vec::new();
+            stream.read_to_end(&mut data).unwrap();
+            serde_json::from_slice::<Value>(&data).unwrap()
+        });
+        let event = tokio::time::timeout(std::time::Duration::from_secs(5), rx.recv())
+            .await?
+            .unwrap();
+        Box::pin(app.handle_event(&mut tui, &mut server, event)).await?;
+        assert!(app.chat_widget.is_agent_turn_running());
+        assert_eq!(app.chat_widget.composer_text_with_pending(), "unsent text");
+        Ok(client.await?)
+    };
+    let catalog = exchange(json!({"op":"catalog"})).await?;
+    assert_eq!(catalog["thread"], id.to_string());
+    assert_eq!(catalog["running"], true);
+    let preset = catalog["models"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|preset| preset["id"] != catalog["model"])
+        .expect("selectable alternative");
+    let mut request = json!({
+        "op":"set", "thread": ThreadId::new().to_string(),
+        "model": preset["id"], "effort": preset["efforts"][0]
+    });
+    assert!(exchange(request.clone()).await?["error"].is_string());
+    request["thread"] = json!(id.to_string());
+    let mut invalid = request.clone();
+    invalid["effort"] = json!("unknown-fixture-effort");
+    assert!(exchange(invalid).await?["error"].is_string());
+    assert_eq!(exchange(request.clone()).await?["status"], "changed");
+    assert_eq!(exchange(request.clone()).await?["status"], "unchanged");
+    let accepted = Box::pin(next_thread_settings_updated(&mut server, id)).await;
+    assert_eq!(json!(accepted.thread_settings.model), request["model"]);
+    assert_eq!(json!(accepted.thread_settings.effort), request["effort"]);
+    Box::pin(server.shutdown()).await?;
+    Ok(())
+}
+
 #[tokio::test]
 async fn session_model_selection_preserves_defaults_and_updates_active_thread() -> Result<()> {
     for mode in [ModeKind::Default, ModeKind::Plan] {
