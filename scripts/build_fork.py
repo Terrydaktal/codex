@@ -9,13 +9,113 @@ import sys
 import tempfile
 from pathlib import Path
 
-from fork_version import ROOT, reserve
+from fork_version import RELEASE, ROOT, counter_lock, reserve
+
+
+LINUX_BINARIES = {"codex", "codex-code-mode-host", "codex-exec-server", "bwrap"}
+RELEASE_FILES = LINUX_BINARIES | {
+    "BUILD-ID",
+    "BUILD-VERSION",
+    "BUILD-VERSION.json",
+    "SOURCE-COMMIT",
+    "SOURCE-VERSION",
+    "SOURCE-VERSION.json",
+}
+
+
+def managed_release(directory: Path) -> bool:
+    """Only touch complete, private bundles produced by this Linux builder."""
+    if directory.is_symlink() or not directory.is_dir():
+        return False
+    info = directory.stat()
+    if info.st_uid != os.getuid() or info.st_mode & 0o077:
+        return False
+    files = list(directory.iterdir())
+    if {p.name for p in files} != RELEASE_FILES or any(
+        p.is_symlink() or not p.is_file() for p in files
+    ):
+        return False
+    version = (directory / "BUILD-VERSION").read_text().strip()
+    source, _, number = version.rpartition("-")
+    return bool(
+        RELEASE.fullmatch(source)
+        and number.isdecimal()
+        and number == (directory / "BUILD-ID").read_text().strip()
+        and all(os.access(directory / name, os.X_OK) for name in LINUX_BINARIES)
+    )
+
+
+def running_bundles() -> set[Path]:
+    # Include helper-only sessions. The private release directories are accessible
+    # only to this account; unrelated desktop processes may forbid exe inspection.
+    running = set()
+    for process in Path("/proc").iterdir():
+        if not process.name.isdecimal():
+            continue
+        try:
+            if process.stat().st_uid != os.getuid():
+                continue
+            try:
+                running.add((process / "exe").readlink().parent)
+            except PermissionError:
+                name = (process / "comm").read_text(errors="replace").strip()
+                if name.startswith("codex") or name == "bwrap":
+                    raise
+        except (FileNotFoundError, ProcessLookupError):
+            continue  # The process exited during the scan.
+    return running
+
+
+def prune_releases(output: Path, previous: Path | None = None, *, dry_run=False):
+    """Called under the publication lock, never before a successful switch."""
+    if not sys.platform.startswith("linux"):
+        return
+    runtime = output / "runtime/codex"
+    current = runtime.resolve(strict=True)
+    bundles = {p for p in output.glob("release.*") if managed_release(p)}
+    if (
+        not runtime.is_symlink()
+        or current.name != "codex"
+        or current.parent not in bundles
+    ):
+        raise ValueError("cannot identify the active release; skipping cleanup")
+    bundles.remove(current.parent)
+    if not bundles:
+        return
+    # Build counters restart with each source version. For a standalone cleanup
+    # of older installations, use bundle completion order, not the counter.
+    rollback = (
+        previous
+        if previous in bundles
+        else max(bundles, key=lambda p: p.stat().st_mtime_ns)
+    )
+    for directory in sorted(bundles - {rollback} - running_bundles()):
+        if dry_run:
+            print(f"Would remove {directory}")
+            continue
+        if runtime.resolve(strict=True) != current:
+            raise ValueError("runtime changed during cleanup")
+        if not managed_release(directory) or directory in running_bundles():
+            continue
+        for name in RELEASE_FILES:
+            (directory / name).unlink()
+        directory.rmdir()
+        print(f"Removed unused release {directory}")
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(
-        description=__doc__, usage="%(prog)s [-- CARGO_OPTIONS]"
+        description=__doc__,
+        usage="%(prog)s [-- CARGO_OPTIONS | --prune-only [--dry-run]]",
     )
+    output = ROOT / "build"
+    if sys.argv[1:2] == ["--prune-only"]:
+        parser.add_argument("--prune-only", action="store_true")
+        parser.add_argument("--dry-run", action="store_true")
+        options = parser.parse_args()
+        with counter_lock(output / ".publish.lock"):
+            prune_releases(output, dry_run=options.dry_run)
+        return 0
     if any(argument in {"--help", "-h"} for argument in sys.argv[1:]):
         parser.print_help()
         return 0
@@ -45,7 +145,6 @@ def main() -> int:
         sys.exit(
             "This wrapper builds the native release codex; pass only compilation options such as --offline or --jobs."
         )
-    output = ROOT / "build"
     output.mkdir(exist_ok=True)
     stamp_dir = Path(tempfile.mkdtemp(prefix="release.", dir=output))
     stamp = reserve(ROOT, stamp_dir)
@@ -92,6 +191,12 @@ def main() -> int:
             check=True,
             capture_output=True,
         )
+    with counter_lock(output / ".publish.lock"):
+        publish(output, stamp_dir, binary, companions, version)
+    return 0
+
+
+def publish(output, stamp_dir, binary, companions, version):
     # Freeze the verified file: future Cargo attempts may replace their output.
     published = stamp_dir / binary.name
     shutil.copy2(binary, published)
@@ -102,13 +207,17 @@ def main() -> int:
     destination = runtime / binary.name
     if destination.exists() and not destination.is_symlink():
         raise RuntimeError(f"refusing to replace an unrelated file: {destination}")
+    previous = destination.resolve().parent if destination.is_symlink() else None
     with tempfile.TemporaryDirectory(prefix=".publish.", dir=runtime) as temporary:
         link = Path(temporary) / binary.name
         link.symlink_to(published)
         link.replace(destination)
     print(f"Verified {version}: {published}; runtime: {destination}.")
     print("Running Codex sessions were not restarted.")
-    return 0
+    try:
+        prune_releases(output, previous)
+    except (OSError, ValueError) as error:
+        print(f"Release cleanup skipped: {error}", file=sys.stderr)
 
 
 if __name__ == "__main__":

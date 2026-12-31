@@ -111,6 +111,19 @@ The matching `codex-code-mode-host` and `codex-exec-server` are built and frozen
 beside it, preserving helper discovery when the main executable moves out of
 Cargo's output directory.
 Linux bundles also retain the native `bwrap` sandbox companion.
+
+On Linux, publication and cleanup share a lock. After a successful switch the
+builder keeps the new bundle, the previous runtime for rollback, and bundles
+still running Codex or any native helper. A later successful build can remove
+an older bundle once its processes exit. Cleanup only considers complete,
+private `build/release.*` directories with the expected files. Failed-build
+stamps, Cargo caches, archives and project sessions are left alone.
+
+To preview cleanup without building, run
+`uv run --no-project python scripts/build_fork.py --prune-only --dry-run`.
+Omit `--dry-run` to apply it. Standalone cleanup keeps the most recently
+completed noncurrent bundle for rollback; version counters can restart.
+
 V8 archives/bindings use the existing package builder's pinned, checksum-verified
 artifact resolver; paired `RUSTY_V8_*` overrides remain supported.
 

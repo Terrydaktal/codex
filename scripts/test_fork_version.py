@@ -233,8 +233,7 @@ class ForkVersionTests(unittest.TestCase):
         )
         self.assertEqual(self.counter.read_text(), "1\n")
 
-    @unittest.skipIf(os.name == "nt", "fake native executable uses a POSIX shell")
-    def test_verified_runtime_is_frozen_and_failed_attempt_keeps_it(self):
+    def fake_builder(self):
         (self.root / "codex-rs").mkdir()
         cargo_dir = self.root / "build/bin"
         cargo_dir.mkdir(parents=True)
@@ -264,6 +263,11 @@ class ForkVersionTests(unittest.TestCase):
         for key in ("BUILD_COUNTER_FILE", "CARGO_TARGET_DIR"):
             env.pop(key, None)
         command = [sys.executable, str(self.root / "scripts/build_fork.py")]
+        return cargo, command, env
+
+    @unittest.skipIf(os.name == "nt", "fake native executable uses a POSIX shell")
+    def test_verified_runtime_is_frozen_and_failed_attempt_keeps_it(self):
+        cargo, command, env = self.fake_builder()
         subprocess.run(command, env=env, check=True, capture_output=True)
         runtime = self.root / "build/runtime/codex"
         self.assertTrue(runtime.is_symlink())
@@ -288,6 +292,49 @@ class ForkVersionTests(unittest.TestCase):
         self.assertEqual(runtime.resolve(), published)
         self.assertEqual(published.read_bytes(), original)
         self.assertEqual(self.counter.read_text(), "2\n")
+
+    @unittest.skipUnless(sys.platform.startswith("linux"), "requires Linux /proc")
+    def test_publish_keeps_previous_and_live_helpers_and_prunes_only_bundles(self):
+        _, command, env = self.fake_builder()
+        output = self.root / "build"
+
+        def run(*args):
+            return subprocess.check_output([*command, *args], env=env, text=True)
+
+        runtime = output / "runtime/codex"
+        run()
+        first = runtime.resolve().parent
+        # A native helper, unlike a shell script, is the executable in /proc.
+        helper = first / "codex-exec-server"
+        shutil.copy2("/bin/sleep", helper)
+        extra = output / "release.unrelated"
+        shutil.copytree(first, extra)
+        (extra / "notes").write_text("keep")
+        link = output / "release.symlink"
+        link.symlink_to(extra)
+        with subprocess.Popen([helper, "60"]) as child:
+            try:
+                run()
+                second = runtime.resolve().parent
+                run()
+                third = runtime.resolve().parent
+                self.assertTrue(first.is_dir())
+                self.assertTrue(second.is_dir())
+                run()
+                self.assertTrue(first.is_dir())
+                self.assertFalse(second.exists())
+                self.assertTrue(third.is_dir())
+                self.assertTrue(runtime.is_file())
+            finally:
+                child.terminate()
+        self.assertIn(str(first), run("--prune-only", "--dry-run"))
+        self.assertTrue(first.is_dir())
+        run("--prune-only")
+        self.assertFalse(first.exists())
+        self.assertTrue(third.is_dir())
+        self.assertTrue(runtime.is_file())
+        self.assertTrue(link.is_symlink())
+        self.assertEqual((extra / "notes").read_text(), "keep")
 
 
 _history_spec = importlib.util.spec_from_file_location(
