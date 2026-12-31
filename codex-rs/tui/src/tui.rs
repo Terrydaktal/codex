@@ -16,7 +16,6 @@ use std::sync::atomic::Ordering;
 use std::time::Duration;
 
 use crossterm::Command;
-use crossterm::SynchronizedUpdate;
 use crossterm::cursor::SetCursorStyle;
 use crossterm::event::DisableBracketedPaste;
 use crossterm::event::DisableFocusChange;
@@ -96,6 +95,7 @@ mod size_monitor;
 #[cfg(all(test, unix))]
 #[path = "tui_startup_tests.rs"]
 mod startup_tests;
+mod synchronized_output;
 mod terminal_stderr;
 #[cfg(test)]
 pub(crate) mod test_support;
@@ -107,6 +107,7 @@ pub(crate) use windows_console::framed_paste_enabled;
 mod windows_key_sequence;
 
 pub(crate) use selection_clipboard::SelectionCopy;
+pub(crate) use synchronized_output::synchronized_update;
 
 /// Target frame interval for UI redraw scheduling.
 pub(crate) const TARGET_FRAME_INTERVAL: Duration = frame_rate_limiter::MIN_FRAME_INTERVAL;
@@ -1152,34 +1153,33 @@ impl Tui {
         let visible_frame = (was_alt_screen && matches!(handoff, TerminalHandoff::KeepScreen))
             .then(|| self.terminal.previous_buffer().clone());
         let restore_result = if let Some(visible_frame) = visible_frame {
-            stdout()
-                .sync_update(|_| {
-                    let leave_result = self.leave_alt_screen_for_handoff();
-                    let main_result = restore_keep_raw(TerminalHandoff::Restore);
-                    let enter_result = self.enter_alt_screen();
-                    if !self.is_alt_screen_active() {
-                        return leave_result.and(main_result).and(enter_result);
-                    }
-                    let draw_result = if enter_result.is_ok() {
-                        self.terminal.draw(|frame| {
-                            let area = frame.area().intersection(visible_frame.area);
-                            for y in area.top()..area.bottom() {
-                                for x in area.left()..area.right() {
-                                    frame.buffer_mut()[(x, y)] = visible_frame[(x, y)].clone();
-                                }
+            synchronized_update(|| {
+                let leave_result = self.leave_alt_screen_for_handoff();
+                let main_result = restore_keep_raw(TerminalHandoff::Restore);
+                let enter_result = self.enter_alt_screen();
+                if !self.is_alt_screen_active() {
+                    return leave_result.and(main_result).and(enter_result);
+                }
+                let draw_result = if enter_result.is_ok() {
+                    self.terminal.draw(|frame| {
+                        let area = frame.area().intersection(visible_frame.area);
+                        for y in area.top()..area.bottom() {
+                            for x in area.left()..area.right() {
+                                frame.buffer_mut()[(x, y)] = visible_frame[(x, y)].clone();
                             }
-                        })
-                    } else {
-                        Ok(())
-                    };
-                    let input_result = restore_keep_raw(TerminalHandoff::KeepScreen);
-                    leave_result
-                        .and(main_result)
-                        .and(enter_result)
-                        .and(draw_result)
-                        .and(input_result)
-                })
-                .and_then(std::convert::identity)
+                        }
+                    })
+                } else {
+                    Ok(())
+                };
+                let input_result = restore_keep_raw(TerminalHandoff::KeepScreen);
+                leave_result
+                    .and(main_result)
+                    .and(enter_result)
+                    .and(draw_result)
+                    .and(input_result)
+            })
+            .and_then(std::convert::identity)
         } else {
             if was_alt_screen {
                 let _ = self.leave_alt_screen_for_handoff();
@@ -1300,24 +1300,22 @@ impl Tui {
 
     /// Overlays and in-place history edits can flush a replay before the scheduled draw.
     fn flush_history_before_draw(&mut self) -> Result<()> {
-        let flush = |tui: &mut Self| {
-            let screen_size = tui.terminal.last_known_screen_size;
+        if self.pending_history_lines.is_empty() && !self.has_deferred_replay_clear() {
+            return Ok(());
+        }
+        synchronized_update(|| {
+            if self.has_deferred_replay_clear() {
+                self.apply_deferred_clear()?;
+            }
+            let screen_size = self.terminal.last_known_screen_size;
             Self::flush_pending_history_lines(
-                &mut tui.terminal,
-                &mut tui.pending_history_lines,
-                &mut tui.retained_images,
-                tui.scrollback,
+                &mut self.terminal,
+                &mut self.pending_history_lines,
+                &mut self.retained_images,
+                self.scrollback,
                 screen_size,
             )
-        };
-        if self.has_deferred_replay_clear() {
-            stdout().sync_update(|_| {
-                self.apply_deferred_clear()?;
-                flush(self)
-            })?
-        } else {
-            flush(self)
-        }
+        })?
     }
 
     /// Enter alternate screen and expand the viewport to full terminal size, saving the current
@@ -1691,7 +1689,7 @@ impl Tui {
 
         ensure_virtual_terminal_processing()?;
 
-        stdout().sync_update(|_| {
+        synchronized_update(|| {
             #[cfg(unix)]
             if let Some(prepared) = prepared_resume.take() {
                 prepared.apply(self, screen_size)?;
@@ -1785,7 +1783,7 @@ impl Tui {
         let terminal = &mut self.terminal;
         terminal.mark_pet_placeholders(request.as_ref());
         let state = &mut self.ambient_pet_image_state;
-        stdout().sync_update(|_| {
+        synchronized_update(|| {
             match crate::pets::render_ambient_pet_image(terminal.backend_mut(), state, request) {
                 Ok(()) => Ok(Ok(())),
                 Err(crate::pets::PetImageRenderError::Terminal(err)) => Err(err),
@@ -1805,7 +1803,7 @@ impl Tui {
         let terminal = &mut self.terminal;
         terminal.mark_pet_placeholders(request.as_ref());
         let state = &mut self.pet_picker_preview_image_state;
-        stdout().sync_update(|_| {
+        synchronized_update(|| {
             match crate::pets::render_pet_picker_preview_image(
                 terminal.backend_mut(),
                 state,
@@ -1856,7 +1854,7 @@ impl Tui {
 
         ensure_virtual_terminal_processing()?;
 
-        stdout().sync_update(|_| {
+        synchronized_update(|| {
             #[cfg(unix)]
             if let Some(prepared) = prepared_resume.take() {
                 prepared.apply(self, screen_size)?;

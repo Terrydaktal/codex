@@ -80,7 +80,6 @@ use codex_utils_home_dir::find_codex_home;
 use codex_utils_oss::ensure_oss_provider_ready;
 use codex_utils_oss::get_default_model_for_oss_provider;
 use color_eyre::eyre::WrapErr;
-use crossterm::SynchronizedUpdate;
 use cwd_prompt::CwdPromptAction;
 pub use daemon_startup::uses_wsl_drvfs;
 pub use session_archive_commands::DeleteConfirmation;
@@ -2186,7 +2185,7 @@ async fn run_ratatui_app(
         use_alt_screen,
     );
     if use_alt_screen != tui.is_alt_screen_enabled() || mode.is_owned() != tui.is_owned_screen() {
-        std::io::stdout().sync_update(|_| {
+        crate::tui::synchronized_update(|| {
             tui.set_alt_screen_enabled(use_alt_screen);
             tui.set_owned_screen(mode.is_owned())?;
             startup_draft.redraw_if_visible(&mut tui)
