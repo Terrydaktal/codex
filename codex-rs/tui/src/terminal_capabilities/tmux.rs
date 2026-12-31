@@ -92,6 +92,23 @@ fn target() -> Option<String> {
         })
 }
 
+/// Read only the named session variable, never the server's global environment
+/// or the most recently active session. Re-query on paste as clients can change.
+#[cfg(target_os = "linux")]
+pub(crate) fn clipboard_display_variable(name: &str, deadline: Instant) -> Option<String> {
+    let pane = std::env::var("TMUX_PANE").ok()?;
+    pane.strip_prefix('%')?.parse::<u32>().ok()?;
+    let mut command = command()?;
+    command.args(["-N", "show-environment", "-t", &pane, name]);
+    let output = command_stdout_before_deadline(&mut command, deadline)?;
+    let value = std::str::from_utf8(&output)
+        .ok()?
+        .strip_suffix('\n')?
+        .strip_prefix(name)?
+        .strip_prefix('=')?;
+    (!value.is_empty() && !value.contains(char::is_control)).then(|| value.to_owned())
+}
+
 /// A failed refresh must preserve the last confirmed policy, including mouse off.
 pub(crate) fn sample_mouse(previous: MouseCapture) -> Option<MouseCapture> {
     let target = target()?;

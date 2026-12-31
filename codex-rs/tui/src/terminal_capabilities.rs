@@ -29,6 +29,8 @@ pub(crate) use resize_reflow_cap::resize_reflow_max_rows;
 #[cfg(unix)]
 pub(crate) use terminal_identity::requires_inline_screen;
 pub(crate) use tmux::MouseCapture;
+#[cfg(target_os = "linux")]
+pub(crate) use tmux::clipboard_display_variable;
 pub(crate) use tmux::sample_mouse;
 pub(crate) use tmux_clipboard::copy as copy_to_client_buffer;
 
@@ -42,9 +44,16 @@ pub(crate) fn is_wsl_session() -> bool {
     false
 }
 
-/// Image paste can invoke the Windows clipboard helper for this session.
+/// Only explicit image shortcuts should probe a reattached desktop. In particular,
+/// never use the tmux server's clipboard to replace text sent by an SSH client.
 pub(crate) fn needs_image_paste_worker() -> bool {
     is_wsl_session()
+        || (cfg!(target_os = "linux")
+            && tmux_transport()
+            && std::env::var_os("TMUX_PANE").is_some()
+            && ["WAYLAND_DISPLAY", "DISPLAY"]
+                .iter()
+                .all(|key| std::env::var_os(key).is_none_or(|value| value.is_empty())))
 }
 
 pub(crate) fn is_ssh_session() -> bool {

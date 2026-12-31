@@ -17,7 +17,7 @@
 //! search, or blocking view. The app reads clipboard text asynchronously and delivers a normal
 //! paste only while the same thread, draft, and cursor remain eligible. Intervening input or focus
 //! loss cancels the pending paste; a late clipboard result cannot overwrite newer input.
-//! Pending WSL image pastes track disjoint edits, preserve selection and guard submission.
+//! Pending WSL and tmux image pastes track disjoint edits, preserve selection and guard submission.
 //! Inline images settle held typing as literal text before insertion or cursor reservation, so a
 //! buffered `!` doesn't start a shell command. Explicit paste ends the burst's Enter delay.
 //! The live voice strip renders after effort ignition, followed by the Astra sparkle when eligible.

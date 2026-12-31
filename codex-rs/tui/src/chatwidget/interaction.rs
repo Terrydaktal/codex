@@ -766,6 +766,9 @@ impl ChatWidget {
         if self.bottom_pane.no_modal_or_popup_active() {
             match self.paste_image(ClipboardPasteContext::Composer, /*text_fallback*/ None) {
                 Ok(()) => return,
+                // Bracketed paste already delivered the text, even if this process
+                // has no desktop connection (for example, a pane started over SSH).
+                Err(PasteImageError::ClipboardUnavailable(_)) if !text.is_empty() => {}
                 Err(error) if !error.allows_text_fallback() => {
                     self.add_error_message(format!("Failed to paste image: {error}"));
                     return;

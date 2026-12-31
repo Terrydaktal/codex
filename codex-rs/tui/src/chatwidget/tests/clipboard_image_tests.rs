@@ -340,6 +340,29 @@ async fn terminal_paste_keeps_text_when_clipboard_has_no_image() {
 }
 
 #[tokio::test]
+async fn terminal_paste_keeps_supplied_text_when_the_display_is_unavailable() {
+    let (mut chat, mut rx, _op_rx) = make_chatwidget_manual(/*model_override*/ None).await;
+    chat.clipboard_image_paster =
+        Some(|| Err(PasteImageError::ClipboardUnavailable("no display".into())));
+    chat.insert_str("draft: ");
+    drain_insert_history(&mut rx);
+
+    chat.handle_paste("from the terminal".into());
+
+    assert_eq!(chat.bottom_pane.composer_text(), "draft: from the terminal");
+    assert!(chat.remote_image_urls().is_empty());
+    assert!(drain_insert_history(&mut rx).is_empty());
+
+    chat.handle_paste(String::new());
+    assert!(
+        drain_insert_history(&mut rx)
+            .into_iter()
+            .flatten()
+            .any(|line| line.to_string().contains("clipboard unavailable"))
+    );
+}
+
+#[tokio::test]
 async fn oversized_clipboard_image_does_not_replace_the_draft_or_paste_a_path() {
     let (mut chat, mut rx, _op_rx) = make_chatwidget_manual(/*model_override*/ None).await;
     chat.insert_str("keep this draft");

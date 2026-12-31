@@ -5,6 +5,8 @@ pub(crate) mod image_job;
 #[cfg(target_os = "macos")]
 mod macos;
 pub(crate) mod text;
+#[cfg(target_os = "linux")]
+mod tmux_image;
 #[cfg(windows)]
 mod windows;
 #[cfg(target_os = "linux")]
@@ -328,9 +330,9 @@ pub(crate) fn read_clipboard_images(
     ))
 }
 
-/// WSL can read the Windows clipboard even when arboard cannot.
+/// The image worker can use a helper with a different desktop connection.
 #[cfg(target_os = "linux")]
-fn try_wsl_clipboard_fallback(
+fn try_clipboard_fallback(
     error: PasteImageError,
     deadline: std::time::Instant,
     cancel: &tokio_util::sync::CancellationToken,
@@ -338,12 +340,18 @@ fn try_wsl_clipboard_fallback(
     use PasteImageError::ClipboardUnavailable;
     use PasteImageError::NoImage;
 
-    if !is_probably_wsl()
-        || !matches!(
-            error,
-            ClipboardUnavailable(_) | NoImage(_) | PasteImageError::ImageReadFailed(_)
-        )
-    {
+    if !is_probably_wsl() {
+        if matches!(error, ClipboardUnavailable(_))
+            && crate::terminal_capabilities::needs_image_paste_worker()
+        {
+            return tmux_image::read(deadline, cancel);
+        }
+        return Err(error);
+    }
+    if !matches!(
+        error,
+        ClipboardUnavailable(_) | NoImage(_) | PasteImageError::ImageReadFailed(_)
+    ) {
         return Err(error);
     }
 

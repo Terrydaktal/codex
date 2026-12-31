@@ -85,7 +85,7 @@ impl ImageWorker {
                     let result = images.and_then(|images| super::stage_images(images, own));
                     #[cfg(target_os = "linux")]
                     let result = result.or_else(|err| {
-                        let png = super::try_wsl_clipboard_fallback(err, deadline, &cancel)?;
+                        let png = super::try_clipboard_fallback(err, deadline, &cancel)?;
                         super::PastedImages::stage(png.as_slice(), ".png", own)
                             .map_err(PasteImageError::from)
                     });
@@ -94,7 +94,7 @@ impl ImageWorker {
                     let result = images.and_then(super::encode_inline_images);
                     #[cfg(target_os = "linux")]
                     let result = result.or_else(|err| {
-                        let png = super::try_wsl_clipboard_fallback(err, deadline, &cancel)?;
+                        let png = super::try_clipboard_fallback(err, deadline, &cancel)?;
                         super::inline_png(&png).map(|url| vec![url])
                     });
                     match result {
