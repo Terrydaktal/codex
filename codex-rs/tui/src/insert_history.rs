@@ -14,12 +14,11 @@ use crate::terminal_hyperlinks::HyperlinkLine;
 use crate::terminal_hyperlinks::decorate_spans;
 use crate::terminal_hyperlinks::plain_hyperlink_lines;
 use crate::terminal_hyperlinks::remap_source_wrapped_line;
-use crate::terminal_hyperlinks::remap_wrapped_line;
 use crate::terminal_hyperlinks::with_detected_web_links;
 use crate::width::physical_row_count;
 use crate::wrapping::RtOptions;
-use crate::wrapping::adaptive_wrap_line;
 use crate::wrapping::adaptive_wrap_line_to_width;
+use crate::wrapping::adaptive_wrap_line_with_source;
 use crate::wrapping::line_contains_url_like;
 use crate::wrapping::line_has_mixed_url_and_non_url_tokens;
 use crossterm::Command;
@@ -139,6 +138,7 @@ where
     //   equivalent to standard wrapping when no URL is present.
     let wrap_width = area.width.max(1) as usize;
     let (mut wrapped, wrapped_rows) = wrap_history_hyperlink_lines(lines, wrap_width, wrap_policy);
+    let hints = copy_hints(&wrapped, wrap_width);
     if terminal.bidi_layout {
         crate::terminal_hyperlinks::bidi::paint_rows(&mut wrapped, wrap_width);
     }
@@ -155,6 +155,7 @@ where
                         queue!(writer, Print("\r\n"))?;
                     }
                     write_history_line(writer, line, wrap_width)?;
+                    hints[index].write(writer)?;
                 }
 
                 // Writing raw source text through the terminal preserves its soft-wrap metadata.
@@ -221,9 +222,10 @@ where
             queue!(writer, MoveTo(/*x*/ 0, cursor_top))?;
 
             write_buffered(writer, |writer| {
-                for line in &wrapped {
+                for (line, hint) in wrapped.iter().zip(&hints) {
                     queue!(writer, Print("\r\n"))?;
                     write_history_line(writer, line, wrap_width)?;
+                    hint.write(writer)?;
                 }
 
                 queue!(
@@ -299,16 +301,13 @@ pub(crate) fn wrap_history_hyperlink_lines(
                 vec![line.clone()]
             }
             HistoryLineWrapPolicy::PreWrap | HistoryLineWrapPolicy::PreWrapAtWidth(_) => {
-                remap_wrapped_line(
+                remap_source_wrapped_line(
                     line,
-                    adaptive_wrap_line(
+                    adaptive_wrap_line_with_source(
                         &line.line,
                         RtOptions::new(wrap_width)
                             .subsequent_indent(leading_whitespace_prefix(&line.line)),
-                    )
-                    .into_iter()
-                    .map(|line| line_to_static(&line))
-                    .collect(),
+                    ),
                 )
             }
         };
@@ -320,6 +319,82 @@ pub(crate) fn wrap_history_hyperlink_lines(
     }
 
     (wrapped, wrapped_rows)
+}
+
+#[derive(Clone, Copy, Default)]
+struct CopyHint {
+    flags: u8,
+    indent: usize,
+}
+
+impl CopyHint {
+    fn write(self, writer: &mut impl Write) -> io::Result<()> {
+        if self.flags != 0 || self.indent != 0 {
+            write!(writer, "\x1b]6973;1;{};{}\x1b\\", self.flags, self.indent)?;
+        }
+        Ok(())
+    }
+}
+
+// OSC 6973 annotates the completed physical row, not the following cursor
+// position. Use the original source, never the apparent width of the row.
+fn copy_hints(rows: &[HyperlinkLine], width: usize) -> Vec<CopyHint> {
+    let mut hints = vec![CopyHint::default(); rows.len()];
+    let mut previous = None;
+    for (i, row) in rows.iter().enumerate() {
+        let prior = previous.take();
+        let Some(source) = row.source.as_ref() else {
+            continue;
+        };
+        if source.range.is_empty() || row.width() > width || source.prefix_bytes > 63 {
+            continue;
+        }
+        let prefix = row
+            .line
+            .spans
+            .iter()
+            .flat_map(|s| s.content.bytes())
+            .take(source.prefix_bytes);
+        let indent = if prefix.clone().eq("• ".bytes()) {
+            2
+        } else if prefix.eq(std::iter::repeat_n(b' ', source.prefix_bytes)) {
+            source.prefix_bytes
+        } else {
+            continue;
+        };
+        hints[i].indent = indent;
+        // Streaming may commit just one slice per tick. The consumer requires
+        // a matching continuation on the other side of the batch boundary.
+        if i == 0 && source.range.start != 0 {
+            let before = &source.text[..source.range.start];
+            hints[i].flags = if before.ends_with("  ") || before.ends_with(['\n', '\t']) {
+                0
+            } else if before.ends_with(' ') {
+                2
+            } else {
+                1
+            };
+        }
+        if i + 1 == rows.len() && source.range.end < source.text.len() {
+            hints[i].flags |= 4;
+        }
+        previous = Some(source);
+        let Some(prev) = prior else { continue };
+        if !std::sync::Arc::ptr_eq(&prev.text, &source.text) {
+            continue;
+        }
+        let Some(gap) = source.text.get(prev.range.end..source.range.start) else {
+            continue;
+        };
+        let join = match gap {
+            "" => 1,
+            " " => 2,
+            _ => continue,
+        };
+        hints[i - 1].flags |= 4;
+        hints[i].flags |= join;
+    }
+    hints
 }
 
 pub(crate) fn leading_whitespace_prefix(line: &Line<'_>) -> Line<'static> {
@@ -1382,6 +1457,56 @@ mod tests {
             continuation_row.starts_with("      "),
             "expected wrapped continuation row to keep the original prefix, rows: {rows:?}"
         );
+    }
+
+    #[test]
+    fn prose_copy_joins_only_layout_breaks_live_and_replayed() {
+        let text = concat!(
+            "Imported the latest **HelloTalk** backup from your phone into Backman.\n\n",
+            "Backman copied 42 files (`/home/example/.local/share/backman/hellotalk/archive.sqlite3`) and finished.\n",
+        );
+        let expected = text.replace("**", "").replace('`', "");
+        let cwd = Path::new("/");
+        let mode = HistoryRenderMode::Rich;
+        let width = 36;
+        let mut stream = StreamController::new(Some(usize::from(width - 2)), cwd, mode);
+        let mut live = Vec::new();
+        for delta in text.split_inclusive(' ') {
+            stream.push(delta);
+            if let (Some(cell), _) = stream.on_commit_tick_batch(usize::MAX) {
+                live.extend(cell.scrollback_lines(width, mode));
+            }
+        }
+        if let (Some(cell), _) = stream.finalize() {
+            live.extend(cell.scrollback_lines(width, mode));
+        }
+        let replay = AgentMarkdownCell::new(text.into(), cwd).scrollback_lines(width, mode);
+        for lines in [live, replay] {
+            let (rows, _) = wrap_history_hyperlink_lines(
+                &lines,
+                usize::from(width),
+                HistoryLineWrapPolicy::PreWrap,
+            );
+            let hints = copy_hints(&rows, usize::from(width));
+            let mut copied = String::new();
+            for (i, row) in rows.iter().enumerate() {
+                let hint = hints[i];
+                let single = copy_hints(std::slice::from_ref(row), usize::from(width));
+                assert_eq!(single[0].flags, hint.flags, "{row:?}");
+                if i != 0 {
+                    match hint.flags & 3 {
+                        0 => copied.push('\n'),
+                        1 => assert_ne!(hints[i - 1].flags & 4, 0),
+                        2 => copied.push(' '),
+                        _ => unreachable!(),
+                    }
+                }
+                copied.extend(row.line.to_string().chars().skip(hint.indent));
+            }
+            assert_eq!(copied.trim(), expected.trim(), "{rows:?}");
+            assert!(hints.iter().any(|h| h.flags & 3 == 1));
+            assert!(hints.iter().any(|h| h.flags & 3 == 2));
+        }
     }
 
     #[test]
